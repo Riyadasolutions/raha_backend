@@ -64,6 +64,7 @@ class CaseController extends Controller
             'fields' => ['nullable', 'array'], 'fields.*' => ['nullable', 'string', 'max:4000'], 'confirmed' => ['nullable', 'boolean'], 'showToBeneficiary' => ['nullable', 'boolean'],
             'correctionFields' => ['nullable', 'array'], 'correctionFields.*' => ['string'], 'docIds' => ['nullable', 'array'], 'docIds.*' => ['string'],
             'targetStage' => ['nullable', 'string', 'max:32'], 'authorizationId' => ['nullable', 'string', 'max:32'],
+            'verificationCode' => ['nullable', 'string', 'max:16'],
         ], self::MESSAGES);
         $user = $request->user();
         $c = $this->workflow->perform($id, $key, $user, array_filter($p, fn ($v) => $v !== null));

@@ -61,6 +61,27 @@ class SubmissionService
         ];
     }
 
+    /**
+     * A request must never be saved with an empty national ID or city. For "self" the recipient IS the account owner, so a blank ID comes
+     * from the profile; for a family member only the city (the household's) is borrowed, never the owner's ID.
+     */
+    public static function fillFromProfile(array $extra, User $user, ?Beneficiary $record): array
+    {
+        $city = trim((string) ($extra['applicant']['city'] ?? '')) ?: trim((string) ($record?->city ?? ''));
+        $extra['applicant']['city'] = $city;
+        $extra['recipient']['city'] = $city;
+        if (($extra['requestFor'] ?? 'self') === 'self' && trim((string) ($extra['recipient']['identificationNumber'] ?? '')) === '') {
+            $id = trim((string) ($record?->national_id ?: $user->national_id ?: ''));
+            $extra['recipient']['identificationNumber'] = $id;
+            $extra['applicant']['nationalId'] = $id;
+            if (($extra['recipient']['identificationType'] ?? '') === '' && $id !== '') {
+                $extra['recipient']['identificationType'] = 'هوية وطنية';
+            }
+        }
+
+        return $extra;
+    }
+
     public function pendingSurvey(User $user): ?RahaCase
     {
         if (! $user->beneficiary_id) {
@@ -103,6 +124,7 @@ class SubmissionService
             $extra = [];
             if (! $staff && ! empty($data['patient'])) {
                 $extra = self::buildRecipientRequest($user, ($data['requestFor'] ?? 'self') === 'family' ? 'family' : 'self', (string) ($data['relationship'] ?? ''), (array) $data['patient'], (array) ($data['social'] ?? []));
+                $extra = self::fillFromProfile($extra, $user, $record);
             } elseif ($staff) {
                 $extra['applicant'] = array_filter([
                     'name' => $record->fullName(), 'nationalId' => $record->national_id, 'mobile' => $record->mobile, 'birthDate' => $record->birth_date, 'gender' => $record->gender,

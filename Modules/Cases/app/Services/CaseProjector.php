@@ -167,7 +167,8 @@ class CaseProjector
     /** Approved, beneficiary-safe finance note (front financeService.beneficiaryView). Amount in halalas. */
     public static function financeNote(RahaCase $c): ?array
     {
-        if (! $c->finance) {
+        // Once the service is delivered, the request is archived, or it was not accepted, the "coordinating delivery" note is stale.
+        if (! $c->finance || in_array($c->status, ['completed', 'finance_review', 'archived', 'rejected'], true)) {
             return null;
         }
         $label = raha('finance.beneficiaryFinanceLabels.'.($c->finance['stage'] ?? ''));

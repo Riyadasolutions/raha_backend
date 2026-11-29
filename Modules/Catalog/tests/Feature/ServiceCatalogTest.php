@@ -94,6 +94,7 @@ class ServiceCatalogTest extends TestCase
         Service::query()->whereKey('SRV-004')->update(['public_visible' => false]);
         $res = $this->getJson('/api/v1/public/services')->assertOk();
         $this->assertNotContains('SRV-004', array_column($res->json('data'), 'id'));
-        $this->assertSame(['id', 'name', 'description'], array_keys($res->json('data.0')));
+        $this->assertSame(['id', 'name', 'nameEn', 'description', 'descriptionEn'], array_keys($res->json('data.0')));
+        $this->assertSame([], collect($res->json('data'))->filter(fn ($s) => empty($s['nameEn']))->pluck('id')->all(), 'every public service has an English name');
     }
 }

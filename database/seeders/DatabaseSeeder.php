@@ -69,6 +69,14 @@ class DatabaseSeeder extends Seeder
         return $out;
     }
 
+    /** Demo password age is capped at 30 days so seeded demo accounts never come out with an already-expired password (90-day policy). */
+    private static function recentDt(?string $iso): ?string
+    {
+        $d = $iso ? Carbon::parse($iso)->utc() : now();
+
+        return max($d, now()->subDays(30))->format('Y-m-d H:i:s.v');
+    }
+
     private static function dt(?string $iso): ?string
     {
         return $iso ? Carbon::parse($iso)->utc()->format('Y-m-d H:i:s.v') : null;
@@ -163,7 +171,7 @@ class DatabaseSeeder extends Seeder
                 'role_label' => $u['roleLabel'], 'department' => $u['department'], 'initials' => $u['initials'], 'provider_id' => $u['providerId'] ?? null,
                 'username' => $u['username'], 'email' => $u['email'], 'mobile' => $u['mobile'], 'job_title' => $u['jobTitle'], 'password' => $password,
                 'password_history' => '[]', 'active' => $u['active'], 'suspended' => $u['suspended'], 'failed_attempts' => 0,
-                'must_change_password' => $u['mustChangePassword'], 'password_changed_at' => self::dt($u['passwordChangedAt']), 'mfa_enabled' => $u['mfaEnabled'],
+                'must_change_password' => $u['mustChangePassword'], 'password_changed_at' => self::recentDt($u['passwordChangedAt']), 'mfa_enabled' => $u['mfaEnabled'],
                 'last_login_at' => self::dt($u['lastLoginAt'] ?? null), 'created_at' => self::dt($u['createdAt']), 'updated_at' => now(),
             ]);
             foreach ($u['roleIds'] as $i => $roleId) {
@@ -242,7 +250,10 @@ class DatabaseSeeder extends Seeder
     private function quotations(): void
     {
         $r = Raha::get('demo_quotation.round');
-        DB::table('quotation_rounds')->insert(self::row(array_diff_key($r, ['invitations' => 1, 'quotations' => 1]), json: ['shared_attachments', 'history']));
+        $round = self::row(array_diff_key($r, ['invitations' => 1, 'quotations' => 1]), json: ['shared_attachments', 'history']);
+        // The demo round must still be OPEN whenever the database is seeded (a fixed past deadline made it expire on its own).
+        $round['deadline'] = max(Carbon::parse($round['deadline'], 'UTC'), now()->addDays(14))->utc()->format('Y-m-d H:i:s.v');
+        DB::table('quotation_rounds')->insert($round);
         foreach ($r['invitations'] as $i) {
             DB::table('quotation_invitations')->insert(self::row($i));
         }

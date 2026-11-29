@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Named limiters: each route family has its own budget (a shared counter made contact/auth starve each other).
-        RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(20)->by('auth|'.$r->ip()));
+        RateLimiter::for('auth', fn (Request $r) => Limit::perMinute((int) env('RAHA_AUTH_RATE_LIMIT', 20))->by('auth|'.$r->ip()));
         RateLimiter::for('contact', fn (Request $r) => Limit::perMinute(5)->by('contact|'.$r->ip()));
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute(60)->by('uploads|'.($r->user()?->id ?? $r->ip())));
 

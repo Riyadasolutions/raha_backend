@@ -135,6 +135,27 @@ class AuthorizationService
         ];
     }
 
+    /**
+     * Multi-visit services: the letter quantity IS the approved visit count. A missing quantity defaults to it; a different value is refused.
+     * Other services keep the entered quantity.
+     */
+    public static function withApprovedQuantity(RahaCase $c, array $input): array
+    {
+        $plan = $c->visit_plan;
+        $count = ($plan['deliveryType'] ?? null) === 'multiple_visits' && VisitGuard::isPositiveInt($plan['approvedVisitCount'] ?? null) ? (int) $plan['approvedVisitCount'] : null;
+        if ($count === null) {
+            return $input;
+        }
+        $given = $input['quantity'] ?? null;
+        if ($given === null || $given === '' || (is_numeric($given) && (float) $given === 0.0)) {
+            $input['quantity'] = $count;
+        } elseif (! is_numeric($given) || (float) $given !== (float) $count) {
+            throw new DomainRuleException("كمية خطاب التعميد يجب أن تساوي عدد الزيارات المعتمد ({$count}).");
+        }
+
+        return $input;
+    }
+
     public static function validateLetter(array $i): void
     {
         if ($i['scope'] === '' || $i['expectedStart'] === '' || ! ($i['quantity'] > 0) || $i['unit'] === '') {
@@ -162,7 +183,7 @@ class AuthorizationService
             if ($blockers = $this->blockers($c, $a)) {
                 throw new DomainRuleException($blockers[0]);
             }
-            $in = self::letterInput($input);
+            $in = self::letterInput(self::withApprovedQuantity($c, $input));
             self::validateLetter($in);
             $base = $this->draft($c, $a);
             if (! $base || ! $a) {
@@ -191,10 +212,8 @@ class AuthorizationService
     {
         $u = $this->finance->need($user, 'authorization.replace');
         $why = FinanceService::reason($why);
-        $in = self::letterInput($input);
-        self::validateLetter($in);
 
-        return DB::transaction(function () use ($id, $in, $why, $u) {
+        return DB::transaction(function () use ($id, $input, $why, $u) {
             $old = ServiceAuthorization::query()->lockForUpdate()->find($id);
             if (! $old || $old->status !== 'ISSUED') {
                 throw new DomainRuleException('يمكن استبدال خطاب صادر فقط.');
@@ -203,6 +222,8 @@ class AuthorizationService
             if (! in_array($c->status, ['preliminary_approved', 'assigned'], true)) {
                 throw new DomainRuleException('لا يمكن الاستبدال بعد بدء تقديم الخدمة.');
             }
+            $in = self::letterInput(self::withApprovedQuantity($c, $input));
+            self::validateLetter($in);
             $at = now();
             $keep = array_diff_key($old->getAttributes(), array_flip(['id', 'authorization_number', 'created_at', 'updated_at', 'replaces_id', 'replaced_by_id', 'closed_by', 'closed_reason', 'document', 'issued_at']));
             $next = ServiceAuthorization::query()->create(array_merge($keep, self::row($in), [

@@ -138,6 +138,9 @@ class FinanceService
         } else {
             $c->forceFill(['updated' => ar_date($at), 'updated_at' => $at]);
         }
+        if ($status === 'rejected' && $reason) {
+            $c->reject_reason = $reason; // same field the manager's reject path fills, so the beneficiary can see why
+        }
         $c->finance = array_filter([
             'approvalId' => $a->id, 'stage' => $stage, 'configVersion' => $a->config_version, 'authorizationId' => $c->finance['authorizationId'] ?? null,
         ], fn ($v) => $v !== null);
@@ -326,6 +329,9 @@ class FinanceService
             if (! $pq && ($basis === '' || empty($input['providerId']))) {
                 throw new DomainRuleException('يجب تحديد أساس تسعير معتمد ومقدم الخدمة للخدمات دون عرض سعر.');
             }
+            if (! $pq) {
+                $this->assertProviderEligible($c, (string) $input['providerId']);
+            }
             $allocs = array_map(fn ($x) => array_filter([
                 'id' => ($x['id'] ?? '') ?: uid(), 'sourceType' => $x['sourceType'] ?? null, 'walletId' => ($x['walletId'] ?? null) ?: null,
                 'label' => ($x['label'] ?? null) ?: null, 'amountHalalas' => $x['amountHalalas'] ?? null,
@@ -341,6 +347,19 @@ class FinanceService
         });
     }
 
+    /** A provider on a cost split must be eligible for the request's service (active, offers it, covers the city), exactly like an invitation. */
+    private function assertProviderEligible(RahaCase $c, string $providerId): void
+    {
+        $p = \Modules\Catalog\Models\Provider::query()->with('services')->find($providerId);
+        if (! $p) {
+            throw new DomainRuleException('مقدم الخدمة غير موجود.');
+        }
+        $e = \Modules\Quotations\Services\QuotationRules::eligibility($c, $p);
+        if (! $e['eligible']) {
+            throw new DomainRuleException("{$p->name}: {$e['reason']}", 422);
+        }
+    }
+
     public function approveSplit(string $caseId, User $user): FinancialApproval
     {
         $u = $this->need($user, 'finance.funding.approve');
@@ -350,6 +369,9 @@ class FinanceService
             $a = self::mustApproval($caseId);
             if (! in_array($a->stage, ['in_review', 'funding_incomplete'], true) || ! $a->allocations) {
                 throw new DomainRuleException('حدد التوزيع المالي أولًا.');
+            }
+            if (! $c->preferred_quotation && $a->provider_id) {
+                $this->assertProviderEligible($c, $a->provider_id); // same rule as quotation invites, re-checked before the split is approved
             }
             $short = $this->validateAllocations($a->total_cost_halalas, $a->allocations, $c->service_id, false, true);
             if ($short) {

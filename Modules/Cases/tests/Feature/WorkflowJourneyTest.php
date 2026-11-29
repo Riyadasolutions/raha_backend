@@ -168,7 +168,9 @@ class WorkflowJourneyTest extends CasesTestCase
         $res = $this->act('provider', $id, 'schedule', ['date' => '2026-12-01', 'time' => '09:00'])->assertOk()->assertJsonPath('data.status', 'scheduled');
         $res->assertJsonMissingPath('data.verificationCode')->assertJsonPath('data.appointment.time', '09:00');
         $this->assertMatchesRegularExpression('/^\d{6}$/', RahaCase::find($id)->verification_code);
-        $this->act('provider', $id, 'start_service')->assertOk();
+        $this->act('provider', $id, 'start_service')->assertStatus(422); // the beneficiary's code is required
+        $this->act('provider', $id, 'start_service', ['verificationCode' => '000000'])->assertStatus(422)->assertJsonPath('message', 'رمز التحقق غير صحيح.');
+        $this->act('provider', $id, 'start_service', ['verificationCode' => RahaCase::find($id)->verification_code])->assertOk();
         $this->act('provider', $id, 'complete_service')->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.appointment.status', 'visited');
 
         $this->act('relations', $id, 'relations_review')->assertStatus(422)->assertJsonPath('message', 'بانتظار تأكيد المستفيد لاستلام الخدمة.');

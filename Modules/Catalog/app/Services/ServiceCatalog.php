@@ -19,7 +19,7 @@ class ServiceCatalog
 
     /** Writable ServiceItem fields (front name => column). */
     private const FIELDS = [
-        'name' => 'name', 'nameEn' => 'name_en', 'category' => 'category', 'description' => 'description', 'status' => 'status',
+        'name' => 'name', 'nameEn' => 'name_en', 'category' => 'category', 'description' => 'description', 'descriptionEn' => 'description_en', 'status' => 'status',
         'requiresMedicalReport' => 'requires_medical_report', 'requiresDocuments' => 'requires_documents', 'allowInternal' => 'allow_internal',
         'allowExternal' => 'allow_external', 'publicVisible' => 'public_visible', 'portalVisible' => 'portal_visible', 'sortOrder' => 'sort_order',
         'subservices' => 'subservices', 'requirements' => 'requirements', 'deliveryType' => 'delivery_type', 'defaultVisitCount' => 'default_visit_count',
@@ -152,7 +152,7 @@ class ServiceCatalog
         $d = ServiceDelivery::normalize($s);
 
         return array_filter([
-            'id' => $s->id, 'name' => $s->name, 'nameEn' => $s->name_en, 'category' => $s->category, 'description' => $s->description,
+            'id' => $s->id, 'name' => $s->name, 'nameEn' => $s->name_en, 'category' => $s->category, 'description' => $s->description, 'descriptionEn' => $s->description_en,
             'status' => $s->status, 'requiresMedicalReport' => $s->requires_medical_report, 'requiresDocuments' => $s->requires_documents,
             'portalVisible' => (bool) $s->portal_visible, 'sortOrder' => $s->sort_order, 'subservices' => $s->subservices,
             'requirements' => $s->requirements ?? RequirementsEngine::noRequirements(), 'deliveryType' => $d['deliveryType'],

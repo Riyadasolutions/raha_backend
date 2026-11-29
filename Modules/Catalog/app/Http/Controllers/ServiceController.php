@@ -71,7 +71,7 @@ class ServiceController extends Controller
         $req = $creating ? 'required' : 'sometimes';
         $data = $request->validate([
             'name' => [$req, 'string', 'min:3', 'max:120'], 'nameEn' => ['nullable', 'string', 'max:120'],
-            'category' => [$req, 'string', 'max:60'], 'description' => [$req, 'string', 'max:2000'],
+            'category' => [$req, 'string', 'max:60'], 'description' => [$req, 'string', 'max:2000'], 'descriptionEn' => ['nullable', 'string', 'max:2000'],
             'status' => ['sometimes', 'in:active,inactive'],
             'requiresMedicalReport' => ['sometimes', 'boolean'], 'requiresDocuments' => ['sometimes', 'boolean'],
             'allowInternal' => ['sometimes', 'boolean'], 'allowExternal' => ['sometimes', 'boolean'],

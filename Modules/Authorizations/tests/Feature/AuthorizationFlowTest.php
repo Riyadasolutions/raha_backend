@@ -99,7 +99,9 @@ class AuthorizationFlowTest extends FinanceTestCase
         $c = $this->case();
         $c->visit_plan = array_merge($c->visit_plan, ['approvedVisitCount' => 9]);
         $c->save();
-        $l = $this->fin('authorization', self::LETTER, 'manager')->assertCreated()->json('data');
+        // The letter quantity must equal the approved visit count: a different value is refused, an omitted one defaults to it.
+        $this->fin('authorization', self::LETTER, 'manager')->assertStatus(422)->assertJsonPath('message', 'كمية خطاب التعميد يجب أن تساوي عدد الزيارات المعتمد (9).');
+        $l = $this->fin('authorization', array_diff_key(self::LETTER, ['quantity' => 1]), 'manager')->assertCreated()->assertJsonPath('data.quantity', 9)->json('data');
         $this->assertSame(['multiple_visits', 9], [$l['document']['deliveryType'], $l['document']['approvedVisitCount']]);
         $model = $this->asRole('manager')->getJson("/api/v1/authorizations/{$l['id']}/document")->assertOk()->json('data.model');
         $this->assertSame(9, $model['approvedVisitCount']);

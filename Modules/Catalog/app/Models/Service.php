@@ -39,6 +39,6 @@ class Service extends Model
     /** Public-safe projection for the homepage (front publicServices). */
     public function toPublic(): array
     {
-        return ['id' => $this->id, 'name' => $this->name, 'description' => $this->description];
+        return array_filter(['id' => $this->id, 'name' => $this->name, 'nameEn' => $this->name_en, 'description' => $this->description, 'descriptionEn' => $this->description_en], fn ($v) => $v !== null);
     }
 }

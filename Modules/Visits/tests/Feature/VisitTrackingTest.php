@@ -205,6 +205,7 @@ class VisitTrackingTest extends VisitsTestCase
     {
         [$a, $b] = [$this->scheduled('provider', self::ID, self::DAY), $this->scheduled('provider', self::ID, 2 * self::DAY)];
         $this->scheduled('provider', self::ID, 3 * self::DAY);
+        $this->travel(4)->days(); // the visits can only be completed once their scheduled time has come
         foreach ([$a, $b] as $v) {
             $this->asRole('provider')->postJson("/api/v1/visits/$v/complete", ['completedAt' => $this->iso(-100)])->assertOk();
         }

@@ -78,6 +78,9 @@ class WorkflowService
             if ($user->provider_id && $c->provider_id !== $user->provider_id) {
                 throw DomainRuleException::forbidden('هذا الطلب غير مسند إليك.');
             }
+            if (! empty($p['notes']) && $user->isProvider() && ! $this->perms->has($user, 'comments.internal.create')) {
+                unset($p['notes']); // a provider's free-text note on schedule/complete is ignored (not an error); it has no internal-note right
+            }
             if (! empty($p['notes']) && ! $this->perms->has($user, 'comments.internal.create')) {
                 throw DomainRuleException::forbidden('لا تملك صلاحية إضافة ملاحظة داخلية.');
             }
@@ -85,6 +88,9 @@ class WorkflowService
                 throw DomainRuleException::forbidden('لا تملك صلاحية إضافة ملاحظة للمستفيد.');
             }
             CaseAccess::assertMutable($c);
+            if ($key === 'start_service') {
+                $this->assertVerificationCode($c, $p);
+            }
             if ($key === 'complete_service') {
                 VisitGuard::assertVisitsComplete($c);
             }
@@ -120,6 +126,22 @@ class WorkflowService
 
             return $c;
         });
+    }
+
+    /** Starting the service requires the beneficiary's 6-digit code (set when the appointment is scheduled). */
+    private function assertVerificationCode(RahaCase $c, array $p): void
+    {
+        $stored = (string) ($c->verification_code ?? '');
+        if ($stored === '') {
+            return; // legacy request scheduled before codes existed: nothing to compare against
+        }
+        $given = trim((string) ($p['verificationCode'] ?? ''));
+        if ($given === '') {
+            throw new DomainRuleException('أدخل رمز التحقق الذي يقدمه المستفيد لبدء الخدمة.', 422);
+        }
+        if (! hash_equals($stored, $given)) {
+            throw new DomainRuleException('رمز التحقق غير صحيح.', 422);
+        }
     }
 
     private function apply(RahaCase $c, array $action, User $user, array $p, ?Provider $prov): void

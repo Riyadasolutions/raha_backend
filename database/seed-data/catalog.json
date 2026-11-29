@@ -275,7 +275,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "multiple_visits"
+      "deliveryType": "multiple_visits",
+      "descriptionEn": "Home nursing visits and follow-up of the patient's condition."
     },
     {
       "id": "SRV-002",
@@ -299,7 +300,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "multiple_visits"
+      "deliveryType": "multiple_visits",
+      "descriptionEn": "Physiotherapy and rehabilitation sessions at home."
     },
     {
       "id": "SRV-003",
@@ -321,7 +323,9 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "multiple_visits"
+      "deliveryType": "multiple_visits",
+      "nameEn": "Wound care",
+      "descriptionEn": "Dressing changes and wound follow-up."
     },
     {
       "id": "SRV-004",
@@ -343,7 +347,9 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "one_time"
+      "deliveryType": "one_time",
+      "nameEn": "Doctor visit",
+      "descriptionEn": "A home doctor visit for assessment."
     },
     {
       "id": "SRV-005",
@@ -365,7 +371,9 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "one_time"
+      "deliveryType": "one_time",
+      "nameEn": "Medical devices",
+      "descriptionEn": "Provision of home medical devices."
     },
     {
       "id": "SRV-006",
@@ -389,7 +397,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "multiple_visits"
+      "deliveryType": "multiple_visits",
+      "descriptionEn": "Kidney dialysis sessions at home."
     },
     {
       "id": "SRV-007",
@@ -413,7 +422,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "one_time"
+      "deliveryType": "one_time",
+      "descriptionEn": "Support for surgical procedures."
     },
     {
       "id": "SRV-008",
@@ -436,7 +446,8 @@
         "needDescription": false,
         "reportMaxAgeDays": 5,
         "extraDocs": []
-      }
+      },
+      "descriptionEn": "Support for cancer treatment."
     },
     {
       "id": "SRV-009",
@@ -459,7 +470,8 @@
         "needDescription": false,
         "reportMaxAgeDays": 5,
         "extraDocs": []
-      }
+      },
+      "descriptionEn": "Support for heart disease treatment."
     },
     {
       "id": "SRV-010",
@@ -483,7 +495,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "one_time"
+      "deliveryType": "one_time",
+      "descriptionEn": "Provision of prescribed medicines."
     },
     {
       "id": "SRV-011",
@@ -507,7 +520,8 @@
         "reportMaxAgeDays": 5,
         "extraDocs": []
       },
-      "deliveryType": "one_time"
+      "deliveryType": "one_time",
+      "descriptionEn": "Provision of medical supplies."
     },
     {
       "id": "SRV-012",
@@ -530,7 +544,8 @@
         "needDescription": true,
         "reportMaxAgeDays": 5,
         "extraDocs": []
-      }
+      },
+      "descriptionEn": "Medical transport to appointments and treatment."
     }
   ],
   "serviceCategories": [

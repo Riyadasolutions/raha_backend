@@ -266,6 +266,9 @@ class VisitService
             if ($at->getTimestampMs() > VisitProgress::nowMs() + self::CLOCK_SKEW_MS) {
                 self::fail('لا يمكن تسجيل وقت إكمال في المستقبل.');
             }
+            if ($v->scheduled_at->getTimestampMs() > VisitProgress::nowMs() + self::CLOCK_SKEW_MS || $at->getTimestampMs() + self::CLOCK_SKEW_MS < $v->scheduled_at->getTimestampMs()) {
+                self::fail('لا يمكن إكمال الزيارة قبل موعدها المجدول.');
+            }
             $notes = trim((string) ($input['notes'] ?? ''));
             $evidence = trim((string) ($input['evidence'] ?? ''));
             $v->fill(['status' => 'completed', 'completed_at' => $at, 'completed_by' => self::stamp($u), 'notes' => $notes !== '' ? $notes : $v->notes, 'evidence' => $evidence !== '' ? $evidence : $v->evidence]);

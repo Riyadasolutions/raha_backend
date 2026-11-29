@@ -50,6 +50,8 @@ Staff sign in at `/login?type=staff`, providers at `/login?type=provider`, benef
 | System administrator (مدير النظام) | `admin` | `/login?type=staff` | Users & roles, organization settings, security, audit, catalogs, all reports | USR, ORG, CAT, SEC, AUD, NOT |
 | Team lead (فريق 01), extra | `team01` | `/login?type=staff` | Internal medical team, visits | VIS rows |
 
+If a seeded account cannot sign in (for example an expired demo password) or `relations` is missing, a demo/UAT database can be repaired with `php artisan raha:demo-accounts --force [--create-missing]` (see [BACKEND_FIX_LIST_V3.md](BACKEND_FIX_LIST_V3.md)). Never run it where real accounts exist.
+
 Accounts are the ones in the seed (`staffUsers` in `users.json`); none were created or changed for this handover.
 
 ## 3. Execution order (one full request lifecycle)

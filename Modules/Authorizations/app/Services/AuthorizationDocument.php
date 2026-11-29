@@ -61,6 +61,19 @@ class AuthorizationDocument
         $live = OrganizationIdentity::snapshot();
         // Legacy letters keep today's TEXT identity but never get a logo/signature/stamp that was not there when they were issued.
         $org = $snap ? $snap['org'] : array_intersect_key($live, array_flip(OrganizationIdentity::TEXT_KEYS));
+        // Contact details left blank when the letter was issued fall back to the CURRENT organization settings (text only; never images).
+        foreach (OrganizationIdentity::TEXT_KEYS as $k) {
+            if (trim((string) ($org[$k] ?? '')) === '' && trim((string) ($live[$k] ?? '')) !== '') {
+                $org[$k] = $live[$k];
+            }
+        }
+        $cfg = \Modules\Finance\Models\FinanceConfig::current();
+        $signName = trim((string) ($l['signatoryName'] ?? '')) ?: (string) ($cfg->signatory_name ?? '');
+        $signTitle = trim((string) ($l['signatoryTitle'] ?? '')) ?: (string) ($cfg->signatory_title ?? '');
+        $validUntil = self::dateOf($l['validUntil'] ?? null);
+        if ($validUntil === '' && $cfg->letter_validity_days && self::dateOf($l['issuedAt'] ?? null) !== '') {
+            $validUntil = Carbon::parse($l['issuedAt'])->utc()->addDays((int) $cfg->letter_validity_days)->format('Y-m-d');
+        }
         $prov = $snap['provider'] ?? ['name' => $l['providerName'] ?? '', 'address' => '', 'phone' => '', 'email' => ''];
         $status = $l['status'];
         $replaced = ! empty($l['replacesId']) ? ServiceAuthorization::query()->whereKey($l['replacesId'])->value('authorization_number') : null;
@@ -94,9 +107,9 @@ class AuthorizationDocument
             'service' => ['name' => (string) ($l['serviceName'] ?? ''), 'description' => (string) ($l['description'] ?? ''), 'scope' => (string) ($l['scope'] ?? '')],
             'quantity' => ['value' => floor($quantity) === $quantity ? (int) $quantity : $quantity, 'unit' => (string) ($l['unit'] ?? '')],
             'approvedVisitCount' => is_int($visits) && $visits > 0 ? $visits : null, 'amountHalalas' => $amount > 0 ? $amount : null,
-            'expectedStart' => (string) ($l['expectedStart'] ?? ''), 'validUntil' => self::dateOf($l['validUntil'] ?? null),
+            'expectedStart' => (string) ($l['expectedStart'] ?? ''), 'validUntil' => $validUntil,
             'signatory' => array_filter([
-                'title' => (string) ($l['signatoryTitle'] ?? ''), 'name' => (string) ($l['signatoryName'] ?? ''),
+                'title' => $signTitle, 'name' => $signName,
                 'signature' => $snap && OrganizationIdentity::isSafeLogo($org['signatureImage'] ?? null) ? $org['signatureImage'] : null,
                 'stamp' => $snap && OrganizationIdentity::isSafeLogo($org['stampImage'] ?? null) ? $org['stampImage'] : null,
             ], fn ($v) => $v !== null),

@@ -19,7 +19,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_filter(explode(',', (string) env('RAHA_FRONTEND_ORIGINS', 'http://localhost:8080,http://127.0.0.1:8080'))),
+    'allowed_origins' => array_filter(explode(',', (string) env('RAHA_FRONTEND_ORIGINS', 'http://localhost:8080,http://127.0.0.1:8080,https://raha.careconnectksa.com,https://www.raha.careconnectksa.com'))),
 
     'allowed_origins_patterns' => [],
 
