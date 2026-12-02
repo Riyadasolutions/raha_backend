@@ -104,7 +104,13 @@ class CaseAccess
     /** All cases the user may see (front caseService.list). */
     public function visibleCases(User $user, bool $withChildren = false): Collection
     {
-        $q = RahaCase::query()->with($withChildren ? ['tasks', 'documents', 'activities', 'comments', 'reviews'] : ['tasks']);
+        return $this->visibleCasesWith($user, $withChildren ? ['tasks', 'documents', 'activities', 'comments', 'reviews'] : ['tasks']);
+    }
+
+    /** Same visibility rule, loading only the relations the caller needs (lists and counts do not need documents or comments). */
+    public function visibleCasesWith(User $user, array $with): Collection
+    {
+        $q = RahaCase::query()->with($with);
         if ($user->isBeneficiary()) {
             $q->where('beneficiary_id', $user->beneficiary_id ?? '__none__');
         } elseif ($user->isProvider()) {

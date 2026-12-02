@@ -19,7 +19,7 @@ class RegistrationOwnershipTest extends TestCase
     private function victim(): Beneficiary
     {
         $b = Beneficiary::query()->where('has_portal_account', false)->whereNotNull('mobile')->where('national_id', 'like', '1%')->firstOrFail();
-        $b->update(['national_id' => '1011223344', 'mobile' => '0551234567']);
+        $b->update(['national_id' => '1011223342', 'mobile' => '0551234567']);
 
         return $b->refresh();
     }

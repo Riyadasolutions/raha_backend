@@ -86,6 +86,12 @@ class RahaCase extends Model
     }
 
     /** Full staff shape (front RahaCase). Relations are eager-loaded when missing. */
+    /** Case columns only (no activities/comments/documents/tasks/reviews are loaded). Used by slim list rows. */
+    public function rowFront(): array
+    {
+        return $this->baseFront();
+    }
+
     public function toFront(): array
     {
         $this->loadMissing(['activities', 'comments', 'documents', 'tasks', 'reviews']);

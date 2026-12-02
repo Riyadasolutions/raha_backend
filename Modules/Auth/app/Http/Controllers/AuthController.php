@@ -42,19 +42,26 @@ class AuthController extends Controller
     }
 
     /** POST /auth/beneficiary/register {firstName, familyName, idType, idNumber, password} */
+    /** A person's name: letters of any script, marks, spaces, apostrophe and hyphen. Never digits, symbols or markup. */
+    public const NAME_PATTERN = "/^[\p{L}\p{M}\s'’\-]+$/u";
+
     public function register(Request $request): JsonResponse
     {
         $types = raha('request_form.idTypes', []);
         $data = $request->validate([
-            'firstName' => ['required', 'string', 'max:60'], 'familyName' => ['required', 'string', 'max:60'],
+            'firstName' => ['required', 'string', 'max:60', 'regex:'.self::NAME_PATTERN], 'familyName' => ['required', 'string', 'max:60', 'regex:'.self::NAME_PATTERN],
             'idType' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($types))], 'idNumber' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', 'max:200'],
             // Ownership proof, only needed when the national id already belongs to a record held by the association.
             'mobile' => ['nullable', 'string', 'max:20'], 'code' => ['nullable', 'string', 'max:10'],
-        ], ['required' => 'أكمل الحقول المطلوبة.', 'idType.in' => 'نوع الهوية غير صحيح.']);
+        ], ['required' => 'أكمل الحقول المطلوبة.', 'idType.in' => 'نوع الهوية غير صحيح.', 'firstName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.', 'familyName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.']);
         $rule = $types[$data['idType']];
         if (! preg_match('/'.$rule['pattern'].'/', mb_strtoupper(trim($data['idNumber'])))) {
             throw new DomainRuleException($rule['message']);
+        }
+        // Checked before any account exists: a wrong check digit means the number cannot be a real ID (and would let anyone squat someone else's).
+        if (\App\Support\SaudiId::invalidFor($data['idType'], mb_strtoupper(trim($data['idNumber'])))) {
+            throw new DomainRuleException($data['idType'] === 'إقامة' ? 'رقم الإقامة غير صحيح. تحقق من الرقم وأعد إدخاله.' : 'رقم الهوية الوطنية غير صحيح. تحقق من الرقم وأعد إدخاله.');
         }
         if (! AuthService::beneficiaryPasswordOk($data['password'])) {
             throw new DomainRuleException('كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل تتضمن حروفًا وأرقامًا ورموزًا.');
@@ -112,6 +119,7 @@ class AuthController extends Controller
 
     public function sessions(Request $request): JsonResponse
     {
+        Sessions::expireStale($request->user()->id);
         $rows = UserSession::query()->where('user_id', $request->user()->id)->where('status', 'active')->orderByDesc('started_at')->get();
 
         return response()->json(['data' => $rows->map->toFront(), 'currentId' => Sessions::current()?->id]);

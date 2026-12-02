@@ -36,8 +36,19 @@ class CaseController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $f = $request->validate(['group' => ['nullable', 'string'], 'q' => ['nullable', 'string', 'max:200'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'includeArchived' => ['nullable', 'boolean']], self::MESSAGES);
+        $f = $request->validate([
+            'group' => ['nullable', 'string'], 'q' => ['nullable', 'string', 'max:200'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+            'includeArchived' => ['nullable', 'boolean'], 'service' => ['nullable', 'string', 'max:200'], 'excludeStatuses' => ['nullable', 'string', 'max:200'],
+            'page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:'.CaseService::MAX_PER_PAGE],
+        ], self::MESSAGES);
         $user = $request->user();
+
+        // Paged mode (page or perPage given): slim rows + meta + counts, never the whole request set.
+        if ($request->has('page') || $request->has('perPage')) {
+            $r = $this->cases->page($user, $f, $this->projector);
+
+            return response()->json(['data' => $r['rows'], 'meta' => $r['meta'], 'counts' => $r['counts']]);
+        }
 
         return response()->json(['data' => $this->cases->list($user, $f)->map(fn (RahaCase $c) => $this->projector->forUser($c, $user, true))->values()]);
     }

@@ -217,4 +217,61 @@ class ReportsTest extends ReportsTestCase
         }
         $this->assertEquals($before, RahaCase::query()->orderBy('id')->get()->map->getAttributes()->all());
     }
+
+    public function test_report_cards_add_up_to_the_total_with_no_request_left_out(): void
+    {
+        $this->make('REQ-000901', ['status' => 'preliminary_approved']);
+        $cards = collect($this->asRole('manager')->getJson('/api/v1/reports/kpis')->assertOk()->json('data'))->pluck('value', 'key');
+        $this->assertSame($cards['total'], $cards['under-review'] + $cards['prelim'] + $cards['in-service'] + $cards['completed'] + $cards['returned'] + $cards['rejected'],
+            'every request belongs to exactly one card (financial-approval requests have their own)');
+        $this->assertGreaterThanOrEqual(1, $cards['prelim']);
+    }
+
+    public function test_city_choices_never_include_an_empty_value(): void
+    {
+        $this->make('REQ-000902', ['city' => '']);
+        $this->make('REQ-000903', ['city' => 'الرياض']);
+        $cities = $this->asRole('manager')->getJson('/api/v1/reports/options')->assertOk()->json('data.cities');
+        $this->assertContains('الرياض', $cities);
+        $this->assertSame([], array_values(array_filter($cities, fn ($c) => trim((string) $c) === '')));
+    }
+
+    public function test_providers_report_lists_the_internal_team_with_its_requests_and_ratings(): void
+    {
+        $this->clearCases();
+        $this->make('REQ-000010', ['provider_id' => 'PRV-0005', 'provider' => 'مركز عناية للرعاية المنزلية']);
+        $this->make('REQ-000011', ['provider_id' => null, 'provider' => 'الفريق الطبي 01', 'status' => 'in_progress', 'evaluation' => ['rating' => 5, 'comment' => '', 'at' => '2026-10-01']]);
+        $this->make('REQ-000012', ['provider_id' => null, 'provider' => 'الفريق الطبي 01', 'status' => 'archived', 'evaluation' => ['rating' => 3, 'comment' => '', 'at' => '2026-10-01']]);
+        $this->make('REQ-000013', ['provider_id' => null, 'provider' => null]);
+        $rows = collect($this->report('manager', 'providers')->assertOk()->json('data.rows'))->keyBy(fn ($r) => $r['cells'][0]);
+        $this->assertCount(2, $rows, 'external provider + the internal team; requests with no provider at all stay out');
+        $team = $rows['الفريق الطبي 01 (داخلي)']['cells'];
+        $this->assertSame([2, 1, 1], [$team[1], $team[2], $team[3]], 'requests, ongoing, archived');
+        $this->assertSame([4, 2], [$team[5], $team[6]], 'average rating and number of ratings');
+        $this->assertSame(1, $rows['مركز عناية للرعاية المنزلية']['cells'][1]);
+    }
+
+    public function test_services_are_offered_and_filtered_by_id_so_a_renamed_service_keeps_its_requests(): void
+    {
+        $this->clearCases();
+        $this->make('REQ-000020', ['service' => 'علاج طبيعي', 'service_id' => 'SRV-002']);
+        $this->make('REQ-000021', ['service' => 'علاج طبيعي', 'service_id' => 'SRV-002']);
+        $this->make('REQ-000022', ['service' => 'تمريض منزلي', 'service_id' => 'SRV-001']);
+        $this->make('REQ-000023', ['service' => 'خدمة قديمة محذوفة', 'service_id' => null]);
+        \Modules\Catalog\Models\Service::query()->whereKey('SRV-002')->update(['name' => 'علاج طبيعي منزلي']);
+
+        $services = collect($this->report('manager', 'options')->assertOk()->json('data.services'))->pluck('name', 'id');
+        $this->assertSame('علاج طبيعي منزلي', $services['SRV-002'], 'offered under its current name');
+        $this->assertTrue($services->has('SRV-001'));
+        $this->assertTrue($services->has('خدمة قديمة محذوفة'), 'a request saved without a service id still has a choice');
+
+        $ids = fn (string $service) => array_column($this->report('manager', 'requests', ['service' => $service])->json('data.rows'), 'caseId');
+        $this->assertEqualsCanonicalizing(['REQ-000020', 'REQ-000021'], $ids('SRV-002'), 'by id after the rename');
+        $this->assertEqualsCanonicalizing(['REQ-000020', 'REQ-000021'], $ids('علاج طبيعي'), 'the old name still works');
+        $this->assertSame(['REQ-000023'], $ids('خدمة قديمة محذوفة'));
+
+        $rows = collect($this->report('manager', 'services')->json('data.rows'))->keyBy(fn ($r) => $r['cells'][0]);
+        $this->assertSame(2, $rows['علاج طبيعي منزلي']['cells'][1], 'one row per service, under its current name');
+        $this->assertFalse($rows->has('علاج طبيعي'));
+    }
 }

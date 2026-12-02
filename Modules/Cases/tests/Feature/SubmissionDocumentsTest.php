@@ -73,6 +73,19 @@ class SubmissionDocumentsTest extends CasesTestCase
         $this->postJson('/api/v1/portal/requests', ['serviceId' => 'SRV-012', 'requestFor' => 'self', 'patient' => ['fullName' => 'x'], 'social' => ['housingType' => 'ملك']])->assertCreated();
     }
 
+    public function test_rating_the_request_experience_thanks_the_beneficiary_and_keeps_the_staff_line_off_their_notifications(): void
+    {
+        $id = $this->submitAsBeneficiary();
+        $this->postJson("/api/v1/portal/requests/$id/survey", ['ease' => 5, 'clarity' => 5])->assertOk();
+        $notes = collect($this->getJson('/api/v1/notifications')->assertOk()->json('data'))->pluck('title');
+        $this->assertTrue($notes->contains('شكرًا لتقييمك لتجربة تقديم الطلب.'));
+        $this->assertFalse($notes->contains(fn ($t) => str_contains($t, 'قيّم المستفيد')), 'a line written about the beneficiary must not reach them');
+        $timeline = collect($this->getJson("/api/v1/portal/requests/$id")->json('data.activities'))->pluck('text');
+        $this->assertFalse($timeline->contains(fn ($t) => str_contains($t, 'قيّم المستفيد')));
+        // Staff history still records the rating.
+        $this->assertDatabaseHas('case_activities', ['case_id' => $id, 'visibility' => 'internal', 'text' => 'قيّم المستفيد تجربة تقديم الطلب (5/5).']);
+    }
+
     public function test_staff_submits_on_behalf_without_survey_or_fast_track(): void
     {
         $this->fastTrack(true);

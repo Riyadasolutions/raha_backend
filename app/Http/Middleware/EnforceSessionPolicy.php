@@ -41,6 +41,10 @@ class EnforceSessionPolicy
 
             return $this->expired('الحساب غير متاح. تواصل مع مدير النظام.');
         }
+        // A temporary password must be replaced before anything else is reachable (server-side, not just the page).
+        if ($user->must_change_password && ! $request->is('api/v1/auth/logout', 'api/v1/auth/me', 'api/v1/auth/password')) {
+            return response()->json(['message' => 'يجب تغيير كلمة المرور المؤقتة قبل متابعة استخدام النظام.', 'code' => 'PASSWORD_CHANGE_REQUIRED'], 403);
+        }
         // X-Session-Passive: background polling must not extend the idle window.
         if (! $request->headers->has('X-Session-Passive') && $session->last_active_at->lt(now()->subMinute())) {
             $session->update(['last_active_at' => now()]);

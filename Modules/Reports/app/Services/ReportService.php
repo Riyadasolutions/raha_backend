@@ -72,6 +72,9 @@ class ReportService
             ->filter(fn (RahaCase $c) => ($allCases || self::assigned($c, $u)) && ($allReports || self::assigned($c, $u)))->values();
     }
 
+    /** Row key prefix for internal-team requests (a provider name but no provider id) in the providers report. */
+    private const INTERNAL_PREFIX = 'internal:';
+
     public static function day(mixed $v): ?string
     {
         $ms = Lifecycle::ms($v);
@@ -91,7 +94,7 @@ class ReportService
 
             return (empty($f['days']) || ($created <= $now && $now - $created <= ((float) $f['days']) * 86400000))
                 && (empty($f['from']) || $day >= $f['from']) && (empty($f['to']) || $day <= $f['to'])
-                && (empty($f['service']) || $c->service === $f['service'])
+                && (empty($f['service']) || $c->service_id === $f['service'] || $c->service === $f['service']) // by id (survives a rename); the old name still works
                 && (empty($f['status']) || in_array($c->status, $groups[$f['status']]['statuses'] ?? [], true))
                 && (empty($f['city']) || $c->city === $f['city'])
                 && (empty($f['provider']) || $c->provider_id === $f['provider'])
@@ -109,10 +112,30 @@ class ReportService
         $cases = $this->authorizedCases($u);
 
         return [
-            'cities' => $cases->pluck('city')->unique()->values()->all(),
-            'services' => Service::query()->whereIn('name', $cases->pluck('service')->unique()->all())->orderBy('id')->get(['id', 'name'])->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->all(),
+            'cities' => $cases->pluck('city')->map(fn ($c) => trim((string) $c))->filter()->unique()->values()->all(),
+            'services' => $this->serviceOptions($cases),
             'providers' => Provider::query()->whereIn('id', $cases->pluck('provider_id')->filter()->unique()->all())->orderBy('id')->get(['id', 'name'])->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->all(),
         ];
+    }
+
+    /**
+     * Every service that has requests, under its CURRENT name and id (a renamed service keeps its old requests). Requests saved
+     * without a service id fall back to the service whose name matches, else to a choice named after the saved text.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function serviceOptions(Collection $cases): array
+    {
+        $services = Service::query()->orderBy('id')->get(['id', 'name']);
+        $byName = $services->pluck('id', 'name');
+        $used = $cases->map(fn (RahaCase $c) => $c->service_id ?: ($byName[$c->service] ?? null))->filter()->unique();
+        $out = $services->filter(fn ($s) => $used->contains($s->id))->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()->all();
+        $orphans = $cases->filter(fn (RahaCase $c) => ! $c->service_id && ! isset($byName[$c->service]) && trim((string) $c->service) !== '')->pluck('service')->unique();
+        foreach ($orphans as $name) {
+            $out[] = ['id' => $name, 'name' => $name];
+        }
+
+        return $out;
     }
 
     /** Reports page KPI tiles (front reports_page metrics). */
@@ -124,7 +147,7 @@ class ReportService
 
         return [
             ['key' => 'total', 'label' => 'إجمالي الطلبات', 'value' => $cases->count()], ['key' => 'under-review', 'label' => 'قيد المراجعة', 'value' => $in('under-review')],
-            ['key' => 'in-service', 'label' => 'الخدمة جارية', 'value' => $in('in-service')], ['key' => 'completed', 'label' => 'مكتملة', 'value' => $in('completed')],
+            ['key' => 'prelim', 'label' => 'معتمدة مبدئيًا (بانتظار الاعتماد المالي)', 'value' => $in('prelim')], ['key' => 'in-service', 'label' => 'الخدمة جارية', 'value' => $in('in-service')], ['key' => 'completed', 'label' => 'مكتملة', 'value' => $in('completed')],
             ['key' => 'returned', 'label' => 'معادة', 'value' => $cases->where('status', 'returned')->count()], ['key' => 'rejected', 'label' => 'مرفوضة', 'value' => $cases->where('status', 'rejected')->count()],
         ];
     }
@@ -206,12 +229,11 @@ class ReportService
     /** JSON form of performanceData for the performance panel (charts, delays, waits, longest cycles). */
     public function serializePerformance(array $data, User $u): array
     {
-        $finance = $this->perms->has($u, 'finance.ledger.view');
+        // Per-request spans are not sent: the page reads the aggregated `spans` below, and a request's own history is fetched on demand (reports/lifecycle).
         $data['details'] = array_map(fn ($d) => [
             'caseId' => $d['c']->id, 'status' => $d['c']->status, 'reportStage' => Lifecycle::reportStage($d['c']->status), 'department' => Lifecycle::departmentOf($d['c']->status),
             'completion' => $d['completion'] ? ['at' => Lifecycle::isoMs($d['completion']['at']), 'hours' => $d['completion']['hours']] : null,
             'delay' => $d['delay'], 'elapsed' => $d['elapsed'],
-            'spans' => array_map([self::class, 'spanFront'], array_values(array_filter($d['spans'], fn ($s) => $finance || ! str_contains($s['source'], Lifecycle::FINANCE_SOURCE)))),
         ], $data['details']);
         $data['spans'] = array_map([self::class, 'spanFront'], $data['spans']);
 
@@ -256,14 +278,16 @@ class ReportService
             return self::table(['رقم المستفيد', 'الاسم', 'المدينة', 'عدد الطلبات', 'آخر طلب'], $rows);
         }
         if ($kind === 'services' || $kind === 'providers') {
-            $keyOf = fn (RahaCase $c) => $kind === 'services' ? $c->service : $c->provider_id;
+            // Providers report: an internal-team request carries a provider name but no provider id; it gets its own row (marked internal) instead of being dropped.
+            $keyOf = fn (RahaCase $c) => $kind === 'services' ? ($c->service_id ?: $c->service) : ($c->provider_id ?: (trim((string) $c->provider) !== '' ? self::INTERNAL_PREFIX.trim((string) $c->provider) : null));
             $providerNames = Provider::query()->pluck('name', 'id');
-            $rows = $cases->map($keyOf)->filter()->unique()->values()->map(function ($key) use ($cases, $keyOf, $kind, $providerNames, $finance) {
+            $serviceNames = Service::query()->pluck('name', 'id');
+            $rows = $cases->map($keyOf)->filter()->unique()->values()->map(function ($key) use ($cases, $keyOf, $kind, $providerNames, $serviceNames, $finance) {
                 $list = $cases->filter(fn ($c) => $keyOf($c) === $key)->values();
                 $rated = $list->map(fn ($c) => $c->evaluation['rating'] ?? null)->filter(fn ($r) => is_numeric($r) && $r >= 1 && $r <= 5)->values()->all();
 
                 return [
-                    $kind === 'services' ? $key : ($providerNames[$key] ?? $list->first()?->provider ?? $key), $list->count(),
+                    $kind === 'services' ? ($serviceNames[$key] ?? $key) : (str_starts_with((string) $key, self::INTERNAL_PREFIX) ? substr($key, strlen(self::INTERNAL_PREFIX)).' (داخلي)' : ($providerNames[$key] ?? $list->first()?->provider ?? $key)), $list->count(),
                     $list->filter(fn ($c) => in_array($c->status, ['assigned', 'scheduled', 'in_progress'], true))->count(), $list->where('status', 'archived')->count(),
                     $list->where('status', 'rejected')->count(), Lifecycle::duration(Lifecycle::mean($rated)), count($rated),
                     $list->filter(fn ($c) => ($c->invoice['status'] ?? null) === 'pending')->count(),

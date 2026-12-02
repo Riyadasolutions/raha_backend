@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'account' => EnsureAccountType::class,
             'session.policy' => EnforceSessionPolicy::class,
         ]);
+        // Free text may not carry HTML/script markup (letters, prints, PDF reports and exports show it later).
+        $middleware->appendToGroup('api', \App\Http\Middleware\RejectMarkup::class);
         // Authenticated API group: Sanctum bearer token + server-side session policy.
         $middleware->group('raha.auth', ['auth:sanctum', 'session.policy']);
     })
@@ -40,6 +42,19 @@ return Application::configure(basePath: dirname(__DIR__))
             ? response()->json(['message' => 'لا تملك صلاحية تنفيذ هذا الإجراء.'], 403) : null);
         $exceptions->render(fn (ModelNotFoundException|NotFoundHttpException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => 'السجل غير موجود.'], 404) : null);
+        // Rate limit: a message that says how long to wait (and the seconds, so the UI can say it in its own language) instead of "Too Many Attempts.".
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+            $wait = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
+            $minutes = (int) ceil($wait / 60);
+
+            return response()->json([
+                'message' => $minutes <= 1 ? 'محاولات كثيرة. حاول مرة أخرى بعد دقيقة.' : "محاولات كثيرة. حاول مرة أخرى بعد {$minutes} دقائق.",
+                'code' => 'TOO_MANY_REQUESTS', 'retryAfter' => $wait,
+            ], 429, $e->getHeaders());
+        });
         $exceptions->render(fn (ValidationException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => collect($e->errors())->flatten()->first() ?? 'البيانات المدخلة غير صحيحة.', 'errors' => $e->errors()], 422) : null);
     })->create();

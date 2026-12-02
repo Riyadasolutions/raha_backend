@@ -34,7 +34,9 @@ class PortalService
                 throw new DomainRuleException('تم إرسال استبيان هذا الطلب مسبقًا.');
             }
             $c->forceFill(['survey_pending' => false, 'request_survey' => ['ease' => $ease, 'clarity' => $clarity, 'comment' => $comment, 'at' => now_iso()]])->save();
-            $this->recorder->addActivity($c, "قيّم المستفيد تجربة تقديم الطلب ({$ease}/5).", $user->name, 'both', ['actorId' => $user->id]);
+            // Staff history keeps the rating (internal); the beneficiary is thanked in their own words, never shown a line written about them.
+            $this->recorder->addActivity($c, "قيّم المستفيد تجربة تقديم الطلب ({$ease}/5).", $user->name, 'internal', ['actorId' => $user->id]);
+            $this->recorder->addActivity($c, 'شكرًا لتقييمك لتجربة تقديم الطلب.', 'جمعية راحة', 'beneficiary');
             Activity::emit('تم إرسال استبيان تقديم الطلب', 'طلب', $id, $user);
 
             return $c->fresh();
@@ -74,7 +76,8 @@ class PortalService
                 throw new DomainRuleException('تم تقييم الخدمة مسبقًا.');
             }
             $c->forceFill(['evaluation' => ['rating' => $rating, 'comment' => $comment, 'at' => now_iso()]])->save();
-            $this->recorder->addActivity($c, "قيّم المستفيد الخدمة ({$rating}/5).", $user->name, 'both', ['actorId' => $user->id]);
+            $this->recorder->addActivity($c, "قيّم المستفيد الخدمة ({$rating}/5).", $user->name, 'internal', ['actorId' => $user->id]);
+            $this->recorder->addActivity($c, 'شكرًا لتقييمك للخدمة.', 'جمعية راحة', 'beneficiary');
             Activity::audit('قيّم المستفيد الخدمة', 'طلب', $id, $user);
 
             return $c->fresh();

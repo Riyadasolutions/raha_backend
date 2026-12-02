@@ -58,6 +58,7 @@ class SecurityController extends Controller
     public function sessions(Request $request): JsonResponse
     {
         $this->guard->needAny($request->user(), ['users.manageSecurity', 'security.view']);
+        Sessions::expireStale();
         $rows = UserSession::query()->where('status', 'active')
             ->when($request->query('userId'), fn ($q, $v) => $q->where('user_id', $v))
             ->orderByDesc('started_at')->get();

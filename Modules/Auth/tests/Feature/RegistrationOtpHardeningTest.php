@@ -12,7 +12,7 @@ use Tests\TestCase;
 /** OTP lifetime, attempt/send limits, race safety and debug-value exposure for the registration ownership proof. */
 class RegistrationOtpHardeningTest extends TestCase
 {
-    private const NID = '1099988877';
+    private const NID = '1099988873';
 
     private const MOBILE = '0551112233';
 

@@ -113,6 +113,8 @@ class UserController extends Controller
 
     private function sessionsOf(string $userId)
     {
+        \App\Support\Security\Sessions::expireStale($userId);
+
         return UserSession::query()->where('user_id', $userId)->where('status', 'active')->orderByDesc('started_at')->get()->map->toFront()->values();
     }
 

@@ -12,6 +12,7 @@ class Sessions
     /** Issue a token + session; enforces the concurrent-session limit. Returns [plainTextToken, session]. */
     public static function start(User $user): array
     {
+        self::expireStale($user->id);
         $token = $user->createToken('raha');
         $device = Device::fromRequest();
         $session = UserSession::query()->create([
@@ -43,6 +44,23 @@ class Sessions
             $user = User::query()->find($session->user_id);
             SecurityLog::log('SESSION_TERMINATED', $user, $session->user_name, $actor, details: ['note' => $note ?? 'إنهاء الجلسة']);
             $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Ends sessions the server would reject anyway (idle too long, or past the maximum lifetime) so lists show them as ended
+     * even if their owner never came back to trigger the check. Same limits as EnforceSessionPolicy.
+     */
+    public static function expireStale(?string $userId = null): int
+    {
+        $policy = SecurityPolicy::get();
+        $count = 0;
+        $scope = fn () => UserSession::query()->where('status', 'active')->when($userId, fn ($q, $v) => $q->where('user_id', $v));
+        $count += self::terminate($scope()->where('started_at', '<', now()->subHours((int) $policy['maximumSessionLifetime']))->pluck('id')->all(), null, 'انتهاء المدة القصوى للجلسة');
+        if ($policy['idleTimeoutEnabled']) {
+            $count += self::terminate($scope()->where('last_active_at', '<', now()->subMinutes((int) $policy['idleTimeoutMinutes']))->pluck('id')->all(), null, 'انتهاء مهلة الخمول');
         }
 
         return $count;

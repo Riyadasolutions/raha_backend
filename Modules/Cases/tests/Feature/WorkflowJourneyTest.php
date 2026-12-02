@@ -128,7 +128,7 @@ class WorkflowJourneyTest extends CasesTestCase
         $this->assertSame('سبب مكتوب بحرية من المدقق', RahaCase::find($id)->reject_reason);
         $this->claim('auditor', $id)->assertForbidden();
         $this->act('auditor', $id, 'audit_approve', ['confirmed' => true])->assertStatus(422)->assertJsonPath('message', 'الإجراء غير متاح لهذه الحالة.');
-        $this->asRole('beneficiary')->getJson("/api/v1/portal/requests/$id")->assertJsonPath('data.beneficiaryStatus', 'not_accepted');
+        $this->asRole('beneficiary')->getJson("/api/v1/portal/requests/$id")->assertJsonPath('data.beneficiaryStatus', 'not_accepted')->assertJsonPath('data.rejectReason', 'سبب مكتوب بحرية من المدقق');
     }
 
     public function test_manager_send_back_is_internal_only(): void

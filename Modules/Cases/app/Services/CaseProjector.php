@@ -40,6 +40,27 @@ class CaseProjector
         };
     }
 
+    /** Columns a list/monitoring row needs. No medical, social, applicant, salary, documents or comments ever travel in a list. */
+    public const ROW_KEYS = ['id', 'beneficiaryId', 'workflowId', 'beneficiary', 'nationalId', 'city', 'service', 'serviceId', 'status', 'stage', 'assignee',
+        'updated', 'date', 'createdAt', 'updatedAt', 'providerId', 'provider', 'rejectReason'];
+
+    /**
+     * Slim staff list row (paged lists, executive monitoring). Built from the case columns only: it never loads activities,
+     * documents, comments or reviews, and masks the national id unless the user holds beneficiaries.viewSensitive.
+     */
+    public function row(RahaCase $c, User $user): array
+    {
+        $out = array_intersect_key($c->rowFront(), array_flip(self::ROW_KEYS));
+        if (! $this->perms->has($user, 'beneficiaries.viewSensitive')) {
+            if (isset($out['nationalId'])) {
+                $out['nationalId'] = Text::mask((string) $out['nationalId']);
+            }
+            $out['masked'] = true;
+        }
+
+        return array_filter($out, fn ($v) => $v !== null);
+    }
+
     /** Full staff shape with tabs the user cannot open removed. $light drops heavy children (list rows). */
     public function forStaff(RahaCase $c, User $user, bool $light = false): array
     {

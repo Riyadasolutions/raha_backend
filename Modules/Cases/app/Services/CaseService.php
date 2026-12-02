@@ -16,10 +16,15 @@ class CaseService
 {
     public function __construct(private PermissionResolver $perms, private CaseAccess $access, private CaseRecorder $recorder) {}
 
-    /** @param array{group?: string, q?: string, from?: string, to?: string, includeArchived?: bool} $f */
+    /** @param array{group?: string, q?: string, from?: string, to?: string, includeArchived?: bool, service?: string} $f */
     public function list(User $user, array $f = []): Collection
     {
-        $cases = $this->access->visibleCases($user, true);
+        return $this->filtered($this->access->visibleCases($user, true), $user, $f);
+    }
+
+    /** Group filter, archived rule, search (national id only for staff who may see it), service and date range. */
+    private function filtered(Collection $cases, User $user, array $f): Collection
+    {
         $groups = WorkflowConfig::statusGroups();
         if (! empty($f['group']) && isset($groups[$f['group']])) {
             $cases = $cases->whereIn('status', $groups[$f['group']]['statuses']);
@@ -31,6 +36,13 @@ class CaseService
             $sensitive = $user->isStaff() && $this->perms->has($user, 'beneficiaries.viewSensitive');
             $cases = $cases->filter(fn (RahaCase $c) => str_contains("{$c->id} {$c->beneficiary} {$c->service}".($sensitive ? " {$c->national_id}" : ''), $q));
         }
+        if (! empty($f['excludeStatuses'])) {
+            $skip = array_filter(array_map('trim', explode(',', (string) $f['excludeStatuses'])));
+            $cases = $cases->reject(fn (RahaCase $c) => in_array($c->status, $skip, true));
+        }
+        if (! empty($f['service'])) {
+            $cases = $cases->filter(fn (RahaCase $c) => $c->service === $f['service']);
+        }
         if (! empty($f['from'])) {
             $cases = $cases->filter(fn (RahaCase $c) => $c->created_at->toDateString() >= $f['from']);
         }
@@ -39,6 +51,34 @@ class CaseService
         }
 
         return $cases->values();
+    }
+
+    public const MAX_PER_PAGE = 100;
+
+    /**
+     * One page of slim rows plus ready-made counts per status group, in a few queries and a few KB.
+     * Counts cover everything the user may see (not only the current filter), so tabs and cards need no list download.
+     *
+     * @return array{rows: array<int, array>, meta: array{total: int, page: int, perPage: int, lastPage: int}, counts: array<string, int>}
+     */
+    public function page(User $user, array $f, CaseProjector $projector): array
+    {
+        $visible = $this->access->visibleCasesWith($user, ['tasks']);
+        $counts = ['all' => $visible->count()];
+        foreach (WorkflowConfig::statusGroups() as $key => $g) {
+            $counts[$key] = $visible->whereIn('status', $g['statuses'])->count();
+        }
+        $rows = $this->filtered($visible, $user, $f);
+        $perPage = max(1, min(self::MAX_PER_PAGE, (int) ($f['perPage'] ?? 25)));
+        $lastPage = max(1, (int) ceil($rows->count() / $perPage));
+        $page = max(1, min($lastPage, (int) ($f['page'] ?? 1)));
+        $slice = $rows->slice(($page - 1) * $perPage, $perPage)->values();
+
+        return [
+            'rows' => $slice->map(fn (RahaCase $c) => $user->isStaff() ? $projector->row($c, $user) : $projector->forUser($c, $user, true))->all(),
+            'meta' => ['total' => $rows->count(), 'page' => $page, 'perPage' => $perPage, 'lastPage' => $lastPage],
+            'counts' => $counts,
+        ];
     }
 
     public function timeline(string $id, User $user): Collection

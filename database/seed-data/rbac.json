@@ -1832,6 +1832,24 @@
     "iloveyou",
     "p@ssw0rd"
   ],
+  "guessableWords": [
+    "password",
+    "admin",
+    "raha",
+    "rahaksa",
+    "welcome",
+    "qwerty",
+    "letmein",
+    "iloveyou",
+    "monkey",
+    "dragon",
+    "master",
+    "secret",
+    "changeme",
+    "riyadh",
+    "saudi",
+    "abc123"
+  ],
   "securityEventLabels": {
     "LOGIN_SUCCESS": "تم تسجيل الدخول",
     "LOGIN_FAILED": "محاولة تسجيل دخول فاشلة",

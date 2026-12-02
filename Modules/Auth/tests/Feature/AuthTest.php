@@ -35,10 +35,32 @@ class AuthTest extends TestCase
         for ($i = 0; $i < 4; $i++) {
             $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'wrong'])->assertStatus(401);
         }
-        $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'wrong'])->assertStatus(401)
+        $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'wrong'])->assertStatus(423)
             ->assertJsonPath('message', 'تم قفل الحساب مؤقتًا بسبب تكرار محاولات تسجيل الدخول غير الصحيحة.');
         $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'demo1234'])->assertStatus(423);
         $this->assertDatabaseHas('security_events', ['type' => 'ACCOUNT_LOCKED', 'user_id' => 'u3']);
+    }
+
+    public function test_admin_lock_says_the_admin_locked_it_while_the_right_password_was_typed(): void
+    {
+        $this->asRole('admin')->postJson('/api/v1/users/u4/lock')->assertOk();
+        $this->assertSame('admin', User::find('u4')->lock_reason);
+        $user = User::find('u4')->username;
+        $this->postJson('/api/v1/auth/login', ['identity' => $user, 'password' => 'demo1234', 'type' => 'staff'])->assertStatus(423)
+            ->assertJsonPath('message', 'تم قفل الحساب بواسطة مدير النظام. تواصل مع مدير النظام.');
+        // After unlock the user signs in again; a later automatic lockout keeps its own wording.
+        $this->asRole('admin')->postJson('/api/v1/users/u4/unlock')->assertOk();
+        $this->postJson('/api/v1/auth/login', ['identity' => $user, 'password' => 'demo1234', 'type' => 'staff'])->assertOk();
+    }
+
+    public function test_automatic_lockout_is_recorded_as_attempts(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'wrong']);
+        }
+        $this->assertSame('attempts', User::find('u3')->lock_reason);
+        $this->postJson('/api/v1/auth/login', ['identity' => 'medical', 'password' => 'demo1234'])->assertStatus(423)
+            ->assertJsonPath('message', 'تم قفل الحساب مؤقتًا بسبب تكرار محاولات تسجيل الدخول غير الصحيحة.');
     }
 
     public function test_beneficiary_login_register_and_profile(): void
@@ -46,13 +68,13 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/beneficiary/login', ['nationalId' => '1087654321', 'password' => 'demo1234'])->assertOk()->assertJsonPath('me.user.beneficiaryId', 'BEN-0001');
         $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1234', 'password' => 'Strong#2026'])
             ->assertStatus(422)->assertJsonPath('message', 'رقم الهوية الوطنية ١٠ أرقام ويبدأ بـ 1');
-        $res = $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1122334455', 'password' => 'Strong#2026'])->assertCreated();
+        $res = $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])->assertCreated();
         $benId = $res->json('me.user.beneficiaryId');
         $this->assertMatchesRegularExpression('/^BEN-\d{4}$/', $benId);
-        $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'x', 'familyName' => 'y', 'idType' => 'هوية وطنية', 'idNumber' => '1122334455', 'password' => 'Strong#2026'])
+        $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'x', 'familyName' => 'y', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])
             ->assertStatus(422)->assertJsonPath('message', 'يوجد حساب مسجل بهذا الرقم.');
         $this->withToken($res->json('token'))->putJson('/api/v1/me/profile', ['firstName' => 'سلمى', 'fatherName' => 'محمد', 'familyName' => 'العمر', 'mobile' => '0551112223'])
-            ->assertOk()->assertJsonPath('data.nationalId', '1122334455')->assertJsonPath('user.name', 'سلمى محمد');
+            ->assertOk()->assertJsonPath('data.nationalId', '1122334459')->assertJsonPath('user.name', 'سلمى محمد');
     }
 
     public function test_staff_cannot_open_beneficiary_profile(): void
@@ -67,6 +89,25 @@ class AuthTest extends TestCase
         $this->putJson('/api/v1/auth/password', ['current' => 'demo1234', 'next' => 'Very$trongPass1'])->assertOk();
         $this->assertFalse(User::find('u2')->must_change_password);
         $this->postJson('/api/v1/auth/login', ['identity' => 'auditor', 'password' => 'Very$trongPass1'])->assertOk();
+    }
+
+    public function test_temporary_password_blocks_every_api_except_password_change_me_and_logout(): void
+    {
+        DB::table('users')->where('id', 'u2')->update(['must_change_password' => true]);
+        $this->asRole('auditor');
+        foreach (['/api/v1/cases', '/api/v1/beneficiaries', '/api/v1/tasks', '/api/v1/notifications'] as $url) {
+            $this->getJson($url)->assertStatus(403)->assertJsonPath('code', 'PASSWORD_CHANGE_REQUIRED');
+        }
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.mustChangePassword', true);
+        $this->putJson('/api/v1/auth/password', ['current' => 'demo1234', 'next' => 'Very$trongPass1'])->assertOk();
+        $this->getJson('/api/v1/cases')->assertOk();
+        $this->getJson('/api/v1/notifications')->assertOk();
+    }
+
+    public function test_temporary_password_user_can_still_log_out(): void
+    {
+        DB::table('users')->where('id', 'u2')->update(['must_change_password' => true]);
+        $this->asRole('auditor')->postJson('/api/v1/auth/logout')->assertSuccessful();
     }
 
     public function test_logout_ends_session_and_token(): void

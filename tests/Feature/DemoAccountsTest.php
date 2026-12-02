@@ -62,4 +62,17 @@ class DemoAccountsTest extends TestCase
         $this->artisan('raha:demo-accounts', ['--force' => true])->assertSuccessful();
         $this->assertSame($hash, $other->fresh()->password);
     }
+
+    /** One name per role everywhere: users, /auth/me and the audit log all use the role catalogue spelling. */
+    public function test_every_staff_account_shows_its_role_under_the_catalogue_name(): void
+    {
+        foreach (User::query()->whereIn('account_type', ['STAFF', 'PROVIDER'])->with('roles')->get() as $u) {
+            $this->assertSame($u->roles->pluck('name_ar')->implode('، '), $u->role_label, "{$u->username} role label differs from its role name");
+        }
+        $this->assertSame('المدقق', $this->asRole('auditor')->getJson('/api/v1/auth/me')->json('user.roleLabel'));
+        $this->asRole('admin');
+        $roles = collect(\DB::table('audit_logs')->distinct()->pluck('role'))->filter();
+        $known = collect(\DB::table('roles')->pluck('name_ar'))->push('المستفيد', 'النظام');
+        $this->assertSame([], $roles->reject(fn ($r) => $known->contains($r))->values()->all(), 'audit log uses a role spelling outside the catalogue');
+    }
 }

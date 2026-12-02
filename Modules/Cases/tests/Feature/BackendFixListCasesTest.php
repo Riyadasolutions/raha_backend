@@ -61,4 +61,19 @@ class BackendFixListCasesTest extends CasesTestCase
             $this->assertNull(CaseProjector::financeNote($c), "no stale note when status is $status");
         }
     }
+
+    public function test_a_request_without_any_city_is_refused_and_nothing_is_saved(): void
+    {
+        \Modules\Beneficiaries\Models\Beneficiary::query()->update(['city' => '']);
+        $before = RahaCase::count();
+        $this->asRole('beneficiary');
+        $uploadId = $this->upload();
+        $this->postJson('/api/v1/portal/requests', [
+            'serviceId' => 'SRV-001', 'description' => 'x', 'previouslyReceived' => 'لا', 'medical' => ['diagnosis' => 'تشخيص'], 'requestFor' => 'self',
+            'patient' => ['fullName' => 'أحمد محمد السبيعي', 'idType' => 'هوية وطنية', 'idNumber' => '1087654321', 'mobile' => '0551234567'],
+            'social' => ['district' => 'الياسمين', 'housingType' => 'ملك', 'employmentStatus' => 'عاطل', 'familyMembers' => '4', 'otherIncome' => 'لا', 'hasDisability' => 'لا', 'socialSecurity' => 'لا'],
+            'documents' => [['uploadId' => $uploadId, 'docType' => 'medical_report', 'reportDate' => now()->toDateString()]],
+        ])->assertStatus(422)->assertJsonPath('message', 'أدخل المدينة قبل إرسال الطلب.');
+        $this->assertSame($before, RahaCase::count());
+    }
 }

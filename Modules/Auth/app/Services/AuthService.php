@@ -20,6 +20,8 @@ use Modules\Beneficiaries\Models\Beneficiary;
  */
 class AuthService
 {
+    public const ADMIN_LOCKED_MSG = 'تم قفل الحساب بواسطة مدير النظام. تواصل مع مدير النظام.';
+
     public const LOCKED_MSG = 'تم قفل الحساب مؤقتًا بسبب تكرار محاولات تسجيل الدخول غير الصحيحة.';
 
     public const GENERIC_MSG = 'تعذر تسجيل الدخول. تحقق من بيانات الدخول وحاول مرة أخرى.';
@@ -61,7 +63,9 @@ class AuthService
             return $this->signIn($user); // throws LOCKED_MSG (checked before the password)
         }
         if (! Hash::check($password, $user->password)) {
-            throw new DomainRuleException($this->registerFailed($user) ? self::LOCKED_MSG : $genericMsg, 401);
+            // The attempt that locks the account answers 423 like every later one, so callers can tell it is locked from the code alone.
+            $locked = $this->registerFailed($user);
+            throw new DomainRuleException($locked ? self::LOCKED_MSG : $genericMsg, $locked ? 423 : 401);
         }
         if ($expected && $user->account_type !== $expected) {
             SecurityLog::log('LOGIN_FAILED', $user, result: 'FAILURE', details: ['note' => 'نوع الحساب غير مطابق']);
@@ -80,7 +84,7 @@ class AuthService
         }
         if ($user->isLocked()) {
             SecurityLog::log('LOGIN_FAILED', $user, result: 'FAILURE', details: ['note' => 'الحساب مقفل']);
-            throw new DomainRuleException(self::LOCKED_MSG, 423);
+            throw new DomainRuleException($user->lock_reason === 'admin' ? self::ADMIN_LOCKED_MSG : self::LOCKED_MSG, 423);
         }
         if (! $user->active || $user->suspended || ($user->expires_at && $user->expires_at->isPast())) {
             SecurityLog::log('LOGIN_FAILED', $user, result: 'FAILURE', details: ['note' => 'الحساب غير متاح']);
@@ -107,7 +111,7 @@ class AuthService
         SecurityLog::log('LOGIN_FAILED', $user, result: 'FAILURE');
         if ($attempts >= (int) $policy['maxFailedLoginAttempts']) {
             $minutes = (int) $policy['lockoutDuration'];
-            $user->forceFill(['failed_attempts' => 0, 'locked_at' => now(), 'locked_until' => $minutes > 0 ? now()->addMinutes($minutes) : null])->save();
+            $user->forceFill(['failed_attempts' => 0, 'locked_at' => now(), 'locked_until' => $minutes > 0 ? now()->addMinutes($minutes) : null, 'lock_reason' => 'attempts'])->save();
             SecurityLog::log('ACCOUNT_LOCKED', $user, details: ['note' => 'تجاوز عدد المحاولات المسموح']);
 
             return true;
@@ -270,8 +274,8 @@ class AuthService
             if (! self::beneficiaryPasswordOk($next)) {
                 throw new DomainRuleException('كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل تتضمن حروفًا وأرقامًا ورموزًا.');
             }
-        } elseif (! SecurityPolicy::passwordValid($next)) {
-            $failed = collect(SecurityPolicy::passwordRules($next))->firstWhere('ok', false);
+        } elseif (! SecurityPolicy::passwordValid($next, SecurityPolicy::contextOf($user))) {
+            $failed = collect(SecurityPolicy::passwordRules($next, null, SecurityPolicy::contextOf($user)))->firstWhere('ok', false);
             throw new DomainRuleException('كلمة المرور لا تحقق سياسة الأمان: '.($failed['label'] ?? ''));
         }
         if (Hash::check($next, $user->password)) {

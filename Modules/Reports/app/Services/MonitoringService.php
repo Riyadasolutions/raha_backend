@@ -171,27 +171,97 @@ class MonitoringService
         };
     }
 
-    /** GET monitoring/executive: the section's rows (light staff case + monitor info) plus every section count from the same list. */
-    public function executive(User $u, string $section): array
+    /** Section value that returns only the counts (dashboard cards): no case data leaves the server. */
+    public const COUNTS_ONLY = 'counts';
+
+    /**
+     * GET monitoring/executive.
+     *  - section=counts: every section count, no rows.
+     *  - page/perPage given: one page of slim rows (never medical, social, documents or comments) filtered/sorted on the server, plus meta and counts.
+     *  - otherwise (legacy): all rows of the section with the light staff projection.
+     *
+     * @param  array{page?: int, perPage?: int, q?: string, status?: string, service?: string, provider?: string, sort?: string, from?: string, to?: string}  $o
+     */
+    public function executive(User $u, string $section, array $o = []): array
     {
         if (! $this->canMonitorExecutive($u)) {
             throw DomainRuleException::forbidden();
         }
-        $cases = $this->access->visibleCases($u, true);
-        $ids = $cases->pluck('id')->all();
-        $rounds = QuotationRound::query()->with(['invitations', 'quotations'])->whereIn('case_id', $ids)->get()->groupBy('case_id');
-        $assignments = ServiceAssignment::query()->whereIn('case_id', $ids)->get()->groupBy('case_id');
+        $countsOnly = $section === self::COUNTS_ONLY;
+        $paged = ! $countsOnly && (isset($o['page']) || isset($o['perPage']));
+        $cases = $paged || $countsOnly ? $this->access->visibleCasesWith($u, ['tasks', 'activities']) : $this->access->visibleCases($u, true);
         $now = (int) Carbon::now()->getTimestampMs();
-        $timings = $cases->mapWithKeys(fn (RahaCase $c) => [$c->id => self::stageTiming($c, $now, $rounds->get($c->id)?->firstWhere('status', 'open'))]);
+        $open = QuotationRound::query()->whereIn('case_id', $cases->where('status', 'awaiting_quotation')->pluck('id')->all())->where('status', 'open')->get()->groupBy('case_id');
+        $timings = $cases->mapWithKeys(fn (RahaCase $c) => [$c->id => self::stageTiming($c, $now, $open->get($c->id)?->first())]);
         $counts = [];
         foreach (self::SECTIONS as $s) {
             $counts[$s] = $cases->filter(fn ($c) => self::inSection($c, $s, $timings[$c->id]))->count();
         }
-        $rows = $cases->filter(fn ($c) => self::inSection($c, $section, $timings[$c->id]))->map(fn (RahaCase $c) => $this->projector->forStaff($c, $u, true) + ['monitor' => [
+        if ($countsOnly) {
+            return ['rows' => [], 'counts' => $counts];
+        }
+        $selected = $cases->filter(fn ($c) => self::inSection($c, $section, $timings[$c->id]));
+        if ($paged) {
+            return $this->pageOf($u, $selected, $timings, $counts, $o);
+        }
+        $ids = $selected->pluck('id')->all();
+        [$rounds, $assignments] = $this->providerData($ids);
+        $rows = $selected->map(fn (RahaCase $c) => $this->projector->forStaff($c, $u, true) + ['monitor' => [
             'stage' => self::stageLabel($c), 'stageTiming' => $timings[$c->id],
             'provider' => self::providerInfo($c, $rounds->get($c->id, collect()), $assignments->get($c->id, collect())),
         ]])->values()->all();
 
         return ['rows' => $rows, 'counts' => $counts];
+    }
+
+    /** @return array{0: Collection, 1: Collection} rounds (with invitations/quotations) and assignments grouped by case id */
+    private function providerData(array $ids): array
+    {
+        return [
+            QuotationRound::query()->with(['invitations', 'quotations'])->whereIn('case_id', $ids)->get()->groupBy('case_id'),
+            ServiceAssignment::query()->whereIn('case_id', $ids)->get()->groupBy('case_id'),
+        ];
+    }
+
+    private function pageOf(User $u, Collection $selected, Collection $timings, array $counts, array $o): array
+    {
+        $groups = WorkflowConfig::statusGroups();
+        $q = trim((string) ($o['q'] ?? ''));
+        $provider = (string) ($o['provider'] ?? '');
+        // Provider names only matter for search / provider filter; otherwise they are loaded for the page rows alone.
+        $needNames = $q !== '' || $provider !== '';
+        [$rounds, $assignments] = $needNames ? $this->providerData($selected->pluck('id')->all()) : [collect(), collect()];
+        $info = function (RahaCase $c) use (&$rounds, &$assignments) {
+            return self::providerInfo($c, $rounds->get($c->id, collect()), $assignments->get($c->id, collect()));
+        };
+        $providerName = $provider !== '' ? Provider::query()->whereKey($provider)->value('name') : null;
+
+        $rows = $selected
+            ->when(! empty($o['status']) && isset($groups[$o['status']]), fn ($l) => $l->whereIn('status', $groups[$o['status']]['statuses']))
+            ->when(! empty($o['service']), fn ($l) => $l->filter(fn (RahaCase $c) => $c->service === $o['service']))
+            ->when(! empty($o['from']), fn ($l) => $l->filter(fn (RahaCase $c) => $c->created_at->toDateString() >= $o['from']))
+            ->when(! empty($o['to']), fn ($l) => $l->filter(fn (RahaCase $c) => $c->created_at->toDateString() <= $o['to']))
+            ->when($q !== '', fn ($l) => $l->filter(fn (RahaCase $c) => str_contains("{$c->id} {$c->beneficiary} {$c->service} ".($info($c)['names'] ?? ''), $q)))
+            ->when($provider !== '', fn ($l) => $l->filter(fn (RahaCase $c) => $c->provider_id === $provider || ($c->preferred_quotation['providerId'] ?? null) === $provider
+                || ($providerName && in_array($providerName, explode('، ', $info($c)['names'] ?? ''), true))));
+        $rows = ($o['sort'] ?? 'updated') === 'oldest'
+            ? $rows->sortBy(fn (RahaCase $c) => $c->created_at?->getTimestampMs())
+            : $rows->sortByDesc(fn (RahaCase $c) => $c->updated_at?->getTimestampMs());
+        $rows = $rows->values();
+        $perPage = max(1, min(100, (int) ($o['perPage'] ?? 25)));
+        $lastPage = max(1, (int) ceil($rows->count() / $perPage));
+        $page = max(1, min($lastPage, (int) ($o['page'] ?? 1)));
+        $slice = $rows->slice(($page - 1) * $perPage, $perPage)->values();
+        if (! $needNames) {
+            [$rounds, $assignments] = $this->providerData($slice->pluck('id')->all());
+        }
+
+        return [
+            'rows' => $slice->map(fn (RahaCase $c) => $this->projector->row($c, $u) + ['monitor' => [
+                'stage' => self::stageLabel($c), 'stageTiming' => $timings[$c->id], 'provider' => $info($c),
+            ]])->all(),
+            'meta' => ['total' => $rows->count(), 'page' => $page, 'perPage' => $perPage, 'lastPage' => $lastPage],
+            'counts' => $counts,
+        ];
     }
 }

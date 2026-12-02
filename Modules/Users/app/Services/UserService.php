@@ -180,7 +180,7 @@ class UserService
     public function lock(string $id, User $actor): User
     {
         $this->guard->need($actor, 'users.manageSecurity');
-        $u = $this->patch($id, ['locked_at' => now(), 'locked_until' => null]);
+        $u = $this->patch($id, ['locked_at' => now(), 'locked_until' => null, 'lock_reason' => 'admin']);
         Sessions::endAllFor($u, $actor, 'قفل الحساب');
         SecurityLog::log('ACCOUNT_LOCKED', $u, actor: $actor, target: $u->name, details: ['note' => 'قفل يدوي بواسطة المدير']);
 

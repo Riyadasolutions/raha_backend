@@ -105,9 +105,15 @@ class ReportController extends Controller
 
     public function executive(Request $request): JsonResponse
     {
-        $d = $request->validate(['section' => ['nullable', Rule::in(MonitoringService::SECTIONS)]], self::MESSAGES);
-        $r = $this->monitoring->executive($request->user(), $d['section'] ?? 'all');
+        $d = $request->validate([
+            'section' => ['nullable', Rule::in([...MonitoringService::SECTIONS, MonitoringService::COUNTS_ONLY])],
+            'page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', 'string', 'max:32'], 'service' => ['nullable', 'string', 'max:200'],
+            'provider' => ['nullable', 'string', 'max:32'], 'sort' => ['nullable', Rule::in(['updated', 'oldest'])],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+        ], self::MESSAGES);
+        $r = $this->monitoring->executive($request->user(), $d['section'] ?? 'all', array_diff_key($d, ['section' => 1]));
 
-        return response()->json(['data' => $r['rows'], 'counts' => $r['counts']]);
+        return response()->json(['data' => $r['rows'], 'counts' => $r['counts']] + (isset($r['meta']) ? ['meta' => $r['meta']] : []));
     }
 }

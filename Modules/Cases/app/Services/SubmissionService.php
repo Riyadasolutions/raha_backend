@@ -161,12 +161,17 @@ class SubmissionService
                 $medical['need'] = (string) $data['need'];
             }
             $applicant = $extra['applicant'] ?? [];
+            // A request is never saved without a city (reports group and filter by it): the form value, else the beneficiary record's.
+            $city = trim((string) ($applicant['city'] ?? '')) ?: trim((string) ($record?->city ?? ''));
+            if ($city === '') {
+                throw new DomainRuleException('أدخل المدينة قبل إرسال الطلب.');
+            }
             [$stage, $assignee] = WorkflowConfig::stageFor('new');
             $id = Sequence::caseId();
             $c = new RahaCase;
             $c->forceFill([
                 'id' => $id, 'beneficiary_id' => $owner, 'workflow_id' => 'phase1-medical', 'beneficiary' => ($applicant['name'] ?? '') ?: $user->name,
-                'national_id' => $applicant['nationalId'] ?? '', 'mobile' => $applicant['mobile'] ?? null, 'city' => $applicant['city'] ?? '',
+                'national_id' => $applicant['nationalId'] ?? '', 'mobile' => $applicant['mobile'] ?? null, 'city' => $city,
                 'service' => $svc->name, 'service_id' => $svc->id, 'subservice' => ($data['subservice'] ?? null) ?: null, 'description' => $data['description'] ?? null,
                 'previously_received' => $data['previouslyReceived'] ?? null, 'medical' => $medical, 'applicant' => $applicant ?: null, 'social' => $extra['social'] ?? null,
                 'recipient' => $extra['recipient'] ?? null, 'request_for' => $extra['requestFor'] ?? null, 'account_owner_id' => $extra['accountOwnerId'] ?? null,
