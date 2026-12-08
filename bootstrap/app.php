@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // Free text may not carry HTML/script markup (letters, prints, PDF reports and exports show it later).
         $middleware->appendToGroup('api', \App\Http\Middleware\RejectMarkup::class);
+        // Answers in English when the request says X-Lang: en.
+        $middleware->appendToGroup('api', \App\Http\Middleware\TranslateApiMessages::class);
         // Authenticated API group: Sanctum bearer token + server-side session policy.
         $middleware->group('raha.auth', ['auth:sanctum', 'session.policy']);
     })
