@@ -13,6 +13,7 @@ Route::middleware('raha.auth')->group(function () {
         Route::post('authorizations/{id}/replace', [AuthorizationController::class, 'replace']);
         Route::post('authorizations/{id}/cancel', [AuthorizationController::class, 'cancel']);
         Route::get('finance/cases/{caseId}/authorization/blockers', [AuthorizationController::class, 'blockers']);
+        Route::get('finance/cases/{caseId}/authorization/defaults', [AuthorizationController::class, 'defaults']);
         Route::post('finance/cases/{caseId}/authorization/preview', [AuthorizationController::class, 'preview']);
         Route::post('finance/cases/{caseId}/authorization', [AuthorizationController::class, 'issue']);
         Route::post('finance/cases/{caseId}/assign', [AuthorizationController::class, 'assign']);

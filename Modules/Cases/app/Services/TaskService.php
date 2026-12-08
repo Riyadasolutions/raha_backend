@@ -124,7 +124,7 @@ class TaskService
                 'status' => $target ? 'in_progress' : 'new', 'history' => array_merge($t->history ?? [], [['at' => iso($at), 'text' => $text, 'by' => $user->name]]),
             ])->save();
             $this->recorder->addActivity($c, $text, $user->name, 'internal', ['action' => $kind, 'fromStage' => $c->status, 'toStage' => $c->status, 'actorId' => $user->id, 'at' => $at]);
-            Activity::emit($label, 'طلب', $id, $user, ['title' => $label, 'body' => $id, 'roles' => [$t->role], 'userId' => $target?->id, 'caseId' => $id, 'link' => CaseRecorder::link($id)]);
+            Activity::emit($label, 'طلب', $id, $user, ['title' => $label, 'body' => $id, 'roles' => [$t->role], 'userId' => $target?->id, 'caseId' => $id, 'link' => CaseRecorder::link($id), 'category' => 'assignment']);
             $c->unsetRelation('tasks');
 
             return $c->fresh();

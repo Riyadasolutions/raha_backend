@@ -9,6 +9,16 @@ use Modules\Cases\Services\CaseProjector;
 /** Backend fix list v3: items 2, 9, 10, 14. (Item 5, the verification code, is covered in WorkflowJourneyTest.) */
 class BackendFixListCasesTest extends CasesTestCase
 {
+    public function test_workflow_notifications_carry_the_category_the_users_switches_control(): void
+    {
+        $id = $this->submitAsBeneficiary();
+        $staff = \App\Models\Notification::query()->where('case_id', $id)->whereNull('beneficiary_id')->get();
+        $this->assertTrue($staff->isNotEmpty() && $staff->every(fn ($n) => $n->category === 'new_task'), 'a request waiting for a team is a "new task"');
+        $this->claim('auditor', $id)->assertOk();
+        $this->act('auditor', $id, 'audit_return', ['reason' => 'بيانات ناقصة أو غير مطابقة', 'publicNote' => 'صحح وصف الحالة', 'showToBeneficiary' => true, 'correctionFields' => ['وصف الحالة']])->assertOk();
+        $this->assertTrue(\App\Models\Notification::query()->where('case_id', $id)->where('category', 'returned')->exists(), 'a returned request is a "returns" notification');
+    }
+
     public function test_me_without_a_valid_token_is_a_401_json_never_a_500(): void
     {
         $this->getJson('/api/v1/auth/me')->assertStatus(401)->assertJsonPath('code', 'UNAUTHENTICATED');
@@ -47,7 +57,7 @@ class BackendFixListCasesTest extends CasesTestCase
         $this->act('provider', $id, 'schedule', ['date' => '2026-12-01', 'time' => '09:00', 'notes' => 'ملاحظة من المزود'])->assertOk()->assertJsonPath('data.status', 'scheduled');
         $code = RahaCase::find($id)->verification_code;
         $this->act('provider', $id, 'start_service', ['verificationCode' => $code, 'notes' => 'بدأنا'])->assertOk();
-        $this->act('provider', $id, 'complete_service', ['notes' => 'انتهينا'])->assertOk()->assertJsonPath('data.status', 'completed');
+        $this->act('provider', $id, 'complete_service', ['notes' => 'انتهينا', 'confirmed' => true])->assertOk()->assertJsonPath('data.status', 'completed');
         $this->assertSame(0, CaseComment::query()->where('case_id', $id)->where('text', 'ملاحظة من المزود')->count(), 'the provider note was dropped, not stored as an internal note');
     }
 

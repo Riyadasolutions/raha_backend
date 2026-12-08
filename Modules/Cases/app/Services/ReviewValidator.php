@@ -42,7 +42,7 @@ class ReviewValidator
     {
         $form = $a['form'] ?? null;
         if ($form === 'confirm' && empty($p['confirmed'])) {
-            self::fail('يرجى تأكيد مراجعة البيانات والمستندات.');
+            self::fail(in_array($a['key'] ?? '', ['complete_service', 'relations_review', 'finance_complete'], true) ? 'يرجى تأكيد تنفيذ هذا الإجراء.' : 'يرجى تأكيد مراجعة البيانات والمستندات.');
         }
         $f = is_array($p['fields'] ?? null) ? $p['fields'] : [];
         if ($form === 'medical') {

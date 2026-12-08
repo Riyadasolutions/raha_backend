@@ -25,14 +25,14 @@ class Activity
     }
 
     /**
-     * @param  array{title: string, body?: string, roles?: string[], userId?: string, providerId?: string, beneficiaryId?: string, caseId?: string, link: array}  $n
+     * @param  array{title: string, body?: string, roles?: string[], userId?: string, providerId?: string, beneficiaryId?: string, caseId?: string, category?: 'new_task'|'returned'|'assignment', link: array}  $n
      */
     public static function notify(array $n): Notification
     {
         return Notification::query()->create([
             'at' => now(), 'title' => $n['title'], 'body' => $n['body'] ?? '', 'roles' => $n['roles'] ?? [],
             'user_id' => $n['userId'] ?? null, 'provider_id' => $n['providerId'] ?? null, 'beneficiary_id' => $n['beneficiaryId'] ?? null,
-            'case_id' => $n['caseId'] ?? null, 'link' => $n['link'],
+            'case_id' => $n['caseId'] ?? null, 'link' => $n['link'], 'category' => $n['category'] ?? null,
         ]);
     }
 

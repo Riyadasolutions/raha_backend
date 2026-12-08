@@ -37,6 +37,7 @@ class User extends Authenticatable
             'failed_attempts' => 'integer',
             'locked_at' => 'datetime',
             'locked_until' => 'datetime',
+            'notification_prefs' => 'array',
             'password_changed_at' => 'datetime',
             'last_login_at' => 'datetime',
             'expires_at' => 'datetime',

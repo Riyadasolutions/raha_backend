@@ -82,6 +82,14 @@ class AuthorizationController extends Controller
         return response()->json(['data' => $this->authorizations->blockers($this->access->findAccessible($caseId, $request->user()))]);
     }
 
+    /** GET finance/cases/{caseId}/authorization/defaults — the quantity and unit the letter form starts with. */
+    public function defaults(Request $request, string $caseId): JsonResponse
+    {
+        $this->requireView($request);
+
+        return response()->json(['data' => \Modules\Authorizations\Services\AuthorizationService::defaultsFor($this->access->findAccessible($caseId, $request->user()))]);
+    }
+
     public function preview(Request $request, string $caseId): JsonResponse
     {
         $lang = $request->validate(['lang' => ['nullable', Rule::in(['ar', 'en'])]], self::MESSAGES)['lang'] ?? 'ar';

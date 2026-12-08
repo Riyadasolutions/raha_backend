@@ -88,6 +88,8 @@ class CaseRecorder
             $notify = [
                 'title' => $title, 'body' => $c->id, 'roles' => $providerOnly ? ['provider'] : array_values(array_diff($roles, ['provider'])),
                 'providerId' => $providerOnly ? $c->provider_id : null, 'caseId' => $c->id, 'link' => self::link($c->id),
+                // returned: "returns"; handed to a provider: "assignments"; any other stage that now waits for a team: "new tasks".
+                'category' => match ($c->status) { 'returned' => 'returned', 'assigned' => 'assignment', default => 'new_task' },
             ];
         }
         Activity::emit($action, 'طلب', $c->id, $user, $notify);

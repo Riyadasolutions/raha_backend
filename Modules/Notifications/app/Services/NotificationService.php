@@ -6,6 +6,7 @@ use App\Exceptions\DomainRuleException;
 use App\Models\Notification;
 use App\Models\NotificationRead;
 use App\Models\User;
+use App\Support\NotificationPrefs;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -24,6 +25,10 @@ class NotificationService
             return $user->beneficiary_id ? $q->where('beneficiary_id', $user->beneficiary_id) : $q->whereRaw('1 = 0');
         }
         $q->whereNull('beneficiary_id');
+        // The user's own switches (settings, notifications): categories they turned off never reach them.
+        if ($off = NotificationPrefs::disabledCategories($user)) {
+            $q->where(fn ($w) => $w->whereNull('category')->orWhereNotIn('category', $off));
+        }
         if ($user->role === 'admin' && $user->isStaff()) {
             return $q;
         }

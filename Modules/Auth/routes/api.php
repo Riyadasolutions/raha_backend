@@ -24,6 +24,8 @@ Route::middleware('raha.auth')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::put('password', [AuthController::class, 'changePassword']);
         Route::put('mfa', [AuthController::class, 'mfa']);
+        Route::get('notification-preferences', [AuthController::class, 'notificationPreferences']);
+        Route::put('notification-preferences', [AuthController::class, 'saveNotificationPreferences']);
         Route::get('sessions', [AuthController::class, 'sessions']);
         Route::delete('sessions/others', [AuthController::class, 'endOtherSessions']);
         Route::delete('sessions/{sessionId}', [AuthController::class, 'endOwnSession']);

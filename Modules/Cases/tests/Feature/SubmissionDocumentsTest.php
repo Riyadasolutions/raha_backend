@@ -148,7 +148,7 @@ class SubmissionDocumentsTest extends CasesTestCase
         $this->postJson("/api/v1/cases/$id/documents", ['uploadId' => $this->upload(), 'category' => 'x'])->assertStatus(422);
         $this->postJson("/api/v1/cases/$id/task/claim")->assertStatus(422);
         $this->getJson("/api/v1/cases/$id/actions")->assertExactJson(['data' => []]);
-        $this->postJson("/api/v1/cases/$id/actions/finance_complete")->assertStatus(422);
+        $this->postJson("/api/v1/cases/$id/actions/finance_complete", ["confirmed" => true])->assertStatus(422);
         $this->assertEquals($before, RahaCase::find($id)->toArray());
         $this->assertSame(1, CaseDocument::where('case_id', $id)->where('superseded', false)->count());
         // Archived requests stay listed (group=archived) and readable.

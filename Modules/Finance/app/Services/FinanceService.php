@@ -475,7 +475,7 @@ class FinanceService
             $this->closeReservations($caseId, $u, 'RELEASED', $r);
             $a->forceFill(['reserved' => false, 'split_approved' => null, 'executive' => null]);
             $out = $this->record($c, $a, 'funding_rejected', $u, 'أعاد المحاسب الطلب لمدير الرعاية للمراجعة', [
-                'reason' => $r, 'caseStatus' => 'manager_approval', 'notify' => ['title' => 'طلب أعيد من المراجعة المالية', 'roles' => ['manager']],
+                'reason' => $r, 'caseStatus' => 'manager_approval', 'notify' => ['category' => 'returned', 'title' => 'طلب أعيد من المراجعة المالية', 'roles' => ['manager']],
             ]);
             $c->forceFill(['finance' => null])->save();
 
@@ -552,7 +552,7 @@ class FinanceService
             $a->forceFill(['reserved' => false, 'split_approved' => null]);
 
             return $this->record($c, $a, 'in_review', $u, 'أعاد المدير التنفيذي الطلب للمراجعة المالية', [
-                'reason' => $r, 'notify' => ['title' => 'طلب أعيد من المدير التنفيذي', 'roles' => ['finance']],
+                'reason' => $r, 'notify' => ['category' => 'returned', 'title' => 'طلب أعيد من المدير التنفيذي', 'roles' => ['finance']],
             ]);
         });
     }

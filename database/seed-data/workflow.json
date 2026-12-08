@@ -254,6 +254,7 @@
       "from": "in_progress",
       "to": "completed",
       "kind": "advance",
+      "form": "confirm",
       "activity": "أنهى الفريق تقديم الخدمة",
       "beneficiaryText": "تم تقديم الخدمة. يرجى تأكيد استلام الخدمة وتقييمها."
     },
@@ -267,6 +268,7 @@
       "from": "completed",
       "to": "finance_review",
       "kind": "advance",
+      "form": "confirm",
       "activity": "راجعت علاقات المرضى تأكيد المستفيد وتقييمه وأحالت الطلب للمالية",
       "requires": "serviceConfirmed"
     },
@@ -280,6 +282,7 @@
       "from": "finance_review",
       "to": "archived",
       "kind": "advance",
+      "form": "confirm",
       "activity": "أكملت المالية المعالجة وتمت أرشفة الطلب",
       "beneficiaryText": "اكتمل طلبك."
     }

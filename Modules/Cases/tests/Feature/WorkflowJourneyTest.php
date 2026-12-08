@@ -171,9 +171,11 @@ class WorkflowJourneyTest extends CasesTestCase
         $this->act('provider', $id, 'start_service')->assertStatus(422); // the beneficiary's code is required
         $this->act('provider', $id, 'start_service', ['verificationCode' => '000000'])->assertStatus(422)->assertJsonPath('message', 'رمز التحقق غير صحيح.');
         $this->act('provider', $id, 'start_service', ['verificationCode' => RahaCase::find($id)->verification_code])->assertOk();
-        $this->act('provider', $id, 'complete_service')->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.appointment.status', 'visited');
+        $this->act('provider', $id, 'complete_service')->assertStatus(422)->assertJsonPath('message', 'يرجى تأكيد تنفيذ هذا الإجراء.');
+        $this->assertSame('in_progress', RahaCase::find($id)->status, 'not finished without confirmation');
+        $this->act('provider', $id, 'complete_service', ['confirmed' => true])->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.appointment.status', 'visited');
 
-        $this->act('relations', $id, 'relations_review')->assertStatus(422)->assertJsonPath('message', 'بانتظار تأكيد المستفيد لاستلام الخدمة.');
+        $this->act('relations', $id, 'relations_review', ['confirmed' => true])->assertStatus(422)->assertJsonPath('message', 'بانتظار تأكيد المستفيد لاستلام الخدمة.');
         $this->asRole('beneficiary')->postJson("/api/v1/portal/requests/$id/evaluation", ['rating' => 5])->assertStatus(422);
         $this->postJson("/api/v1/portal/requests/$id/confirm-service")->assertOk()->assertJsonPath('data.serviceConfirmed', true);
         $this->postJson("/api/v1/portal/requests/$id/confirm-service")->assertStatus(422);
@@ -186,8 +188,10 @@ class WorkflowJourneyTest extends CasesTestCase
         $this->postJson("/api/v1/cases/$id/invoice", ['amount' => 350])->assertOk()->assertJsonPath('data.invoice.status', 'pending');
         $this->postJson("/api/v1/cases/$id/invoice", ['amount' => 350])->assertStatus(422)->assertJsonPath('message', 'تم رفع فاتورة لهذا الطلب مسبقًا.');
 
-        $this->act('relations', $id, 'relations_review')->assertOk()->assertJsonPath('data.status', 'finance_review');
-        $this->act('finance', $id, 'finance_complete')->assertOk()->assertJsonPath('data.status', 'archived')->assertJsonPath('data.invoice.status', 'paid');
+        $this->act('relations', $id, 'relations_review', ['confirmed' => true])->assertOk()->assertJsonPath('data.status', 'finance_review');
+        $this->act('finance', $id, 'finance_complete')->assertStatus(422)->assertJsonPath('message', 'يرجى تأكيد تنفيذ هذا الإجراء.');
+        $this->assertSame('finance_review', RahaCase::find($id)->status, 'not archived without confirmation');
+        $this->act('finance', $id, 'finance_complete', ['confirmed' => true])->assertOk()->assertJsonPath('data.status', 'archived')->assertJsonPath('data.invoice.status', 'paid');
         $this->assertSame(1, CaseActivity::where('case_id', $id)->where('action', 'finance_complete')->count());
     }
 
@@ -195,6 +199,14 @@ class WorkflowJourneyTest extends CasesTestCase
     {
         $id = 'REQ-000119'; // seeded in_progress, internal team
         RahaCase::whereKey($id)->update(['visit_plan' => json_encode(['deliveryType' => 'multiple_visits', 'serviceName' => 'x', 'approvedVisitCount' => 2, 'snapshotAt' => now_iso(), 'changes' => []])]);
-        $this->act('team', $id, 'complete_service')->assertStatus(422)->assertJsonPath('message', 'لا يمكن إكمال الخدمة لوجود زيارات معتمدة لم يتم تنفيذها بعد.');
+        $this->act('team', $id, 'complete_service', ['confirmed' => true])->assertStatus(422)->assertJsonPath('message', 'لا يمكن إكمال الخدمة لوجود زيارات معتمدة لم يتم تنفيذها بعد.');
+    }
+
+    public function test_the_three_irreversible_steps_are_configured_to_require_confirmation(): void
+    {
+        $forms = collect(raha('workflow.actions'))->pluck('form', 'key');
+        foreach (['complete_service', 'relations_review', 'finance_complete'] as $key) {
+            $this->assertSame('confirm', $forms[$key], "$key asks for confirmation");
+        }
     }
 }

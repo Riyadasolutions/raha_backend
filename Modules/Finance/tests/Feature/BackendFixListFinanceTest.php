@@ -79,4 +79,45 @@ class BackendFixListFinanceTest extends FinanceTestCase
         $this->assertSame(now()->utc()->addDays(30)->format('Y-m-d'), $m['validUntil']);
         $this->assertSame(['0112345678', 'info@raha.example', 'الرياض — حي الياسمين'], [$m['org']['phone'], $m['org']['email'], $m['org']['address']]);
     }
+
+    public function test_letter_form_starts_at_the_approved_visits_with_the_visit_unit(): void
+    {
+        $this->toExecutiveApproved();
+        $c = $this->case();
+        $c->visit_plan = ['deliveryType' => 'multiple_visits', 'serviceId' => 'SRV-001', 'serviceName' => 'تمريض منزلي', 'snapshotAt' => now_iso(), 'changes' => [], 'approvedVisitCount' => 8];
+        $c->save();
+        $this->asRole('manager')->getJson('/api/v1/finance/cases/'.self::ID.'/authorization/defaults')->assertOk()
+            ->assertJsonPath('data', ['quantity' => 8, 'unit' => 'زيارة', 'source' => 'approved_visits']);
+        $letter = array_diff_key(self::LETTER, ['quantity' => 1, 'unit' => 1]);
+        $this->fin('authorization', $letter, 'manager')->assertCreated()->assertJsonPath('data.quantity', 8)->assertJsonPath('data.unit', 'زيارة');
+    }
+
+    public function test_without_approved_visits_the_letter_starts_at_the_chosen_quotes_quantity_and_unit(): void
+    {
+        $this->toExecutiveApproved();
+        $c = $this->case();
+        $roundId = $c->preferred_quotation['roundId'] ?? null;
+        if (! $roundId) {
+            $this->markTestSkipped('this fixture has no recommended quotation round');
+        }
+        \Modules\Quotations\Models\QuotationRound::query()->forceCreate([
+            'id' => $roundId, 'case_id' => self::ID, 'request_number' => self::ID, 'service' => 'تمريض منزلي', 'specifications' => 'x', 'description' => 'x', 'quantity' => 8, 'unit' => 'جلسة',
+            'city' => 'الرياض', 'expected_start' => '2026-12-01', 'deadline' => now()->addDays(3), 'shared_attachments' => [], 'history' => [], 'status' => 'selected', 'created_by' => 'x', 'created_by_id' => 'u5',
+        ]);
+        $c->visit_plan = null;
+        $c->save();
+        $this->asRole('manager')->getJson('/api/v1/finance/cases/'.self::ID.'/authorization/defaults')->assertOk()
+            ->assertJsonPath('data', ['quantity' => 8, 'unit' => 'جلسة', 'source' => 'quotation']);
+    }
+
+    public function test_defaults_are_empty_when_nothing_decides_the_quantity(): void
+    {
+        $this->toExecutiveApproved();
+        $c = $this->case();
+        $c->visit_plan = null;
+        $c->preferred_quotation = null;
+        $c->save();
+        $this->asRole('manager')->getJson('/api/v1/finance/cases/'.self::ID.'/authorization/defaults')->assertOk()
+            ->assertJsonPath('data', ['quantity' => null, 'unit' => null, 'source' => null]);
+    }
 }

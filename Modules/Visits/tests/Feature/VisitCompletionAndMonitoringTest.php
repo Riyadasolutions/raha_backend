@@ -11,7 +11,7 @@ class VisitCompletionAndMonitoringTest extends VisitsTestCase
 
     private function finish()
     {
-        return $this->asRole('provider')->postJson('/api/v1/cases/'.self::ID.'/actions/complete_service');
+        return $this->asRole('provider')->postJson('/api/v1/cases/'.self::ID.'/actions/complete_service', ['confirmed' => true]);
     }
 
     public function test_complete_service_is_blocked_until_all_approved_visits_are_completed(): void

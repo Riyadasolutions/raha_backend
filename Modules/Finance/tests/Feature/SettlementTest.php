@@ -32,7 +32,7 @@ class SettlementTest extends FinanceTestCase
 
     private function pay(string $id = self::ID)
     {
-        return $this->asRole('finance')->postJson("/api/v1/cases/$id/actions/finance_complete");
+        return $this->asRole('finance')->postJson("/api/v1/cases/$id/actions/finance_complete", ['confirmed' => true]);
     }
 
     /** @return array<string, array{ledger: int, reserved: int, committed: int, available: int}> */
@@ -145,7 +145,7 @@ class SettlementTest extends FinanceTestCase
     public function test_a_payment_amount_in_the_request_cannot_change_what_is_settled(): void
     {
         $this->payable();
-        $this->asRole('finance')->postJson('/api/v1/cases/'.self::ID.'/actions/finance_complete', ['amount' => 1, 'fields' => ['amount' => '1', 'partial' => 'true']])->assertOk();
+        $this->asRole('finance')->postJson('/api/v1/cases/'.self::ID.'/actions/finance_complete', ['confirmed' => true, 'amount' => 1, 'fields' => ['amount' => '1', 'partial' => 'true']])->assertOk();
         $this->assertSame(-240000, (int) LedgerEntry::query()->where('type', 'DEDUCTION')->where('case_id', self::ID)->sum('amount_halalas'), 'there is no partial-payment input: the full commitment is settled');
     }
 

@@ -33,7 +33,7 @@ class PaymentReconciliationTest extends FinanceTestCase
 
     private function pay(string $id = self::ID)
     {
-        return $this->asRole('finance')->postJson("/api/v1/cases/$id/actions/finance_complete");
+        return $this->asRole('finance')->postJson("/api/v1/cases/$id/actions/finance_complete", ['confirmed' => true]);
     }
 
     /** Everything a refused confirmation must leave untouched. */

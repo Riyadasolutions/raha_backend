@@ -6,6 +6,7 @@ use App\Enums\AccountType;
 use App\Exceptions\DomainRuleException;
 use App\Models\User;
 use App\Models\UserSession;
+use App\Support\NotificationPrefs;
 use App\Support\Security\SecurityLog;
 use App\Support\Security\SecurityPolicy;
 use App\Support\Security\Sessions;
@@ -92,6 +93,23 @@ class AuthController extends Controller
         $this->auth->changePassword($request->user(), $data['current'], $data['next']);
 
         return response()->json(['message' => 'تم تغيير كلمة المرور.', 'me' => $this->auth->me($request->user()->fresh())]);
+    }
+
+    /** GET /auth/notification-preferences: the account's notification switches (they follow the user to any device). */
+    public function notificationPreferences(Request $request): JsonResponse
+    {
+        return response()->json(['data' => NotificationPrefs::for($request->user())]);
+    }
+
+    /** PUT /auth/notification-preferences {newTasks, returns, assignments, sound}: the server then honours them when listing notifications. */
+    public function saveNotificationPreferences(Request $request): JsonResponse
+    {
+        $data = $request->validate(
+            ['newTasks' => ['sometimes', 'boolean'], 'returns' => ['sometimes', 'boolean'], 'assignments' => ['sometimes', 'boolean'], 'sound' => ['sometimes', 'boolean']],
+            ['boolean' => 'قيمة غير صالحة.'],
+        );
+
+        return response()->json(['data' => NotificationPrefs::save($request->user(), $data)]);
     }
 
     /** PUT /auth/mfa {enabled} — own MFA preference, bounded by the policy. */

@@ -145,7 +145,7 @@ class AuthorizationDocument
         }
         $base = $this->authorizations->draft($c, FinanceService::approvalFor($c->id))
             ?? throw new DomainRuleException('لا يتوفر اعتماد نهائي لمعاينة المسودة.');
-        $draft = array_merge($base, AuthorizationService::letterInput($input), [
+        $draft = array_merge($base, AuthorizationService::letterInput(AuthorizationService::withApprovedQuantity($c, $input)), [
             'beneficiaryName' => $c->beneficiary, 'id' => 'DRAFT', 'authorizationNumber' => '', 'status' => 'DRAFT', 'version' => 1,
             'document' => $this->authorizations->snapshot($c, $base, now()),
         ]);

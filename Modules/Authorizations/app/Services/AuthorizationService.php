@@ -136,21 +136,47 @@ class AuthorizationService
     }
 
     /**
-     * Multi-visit services: the letter quantity IS the approved visit count. A missing quantity defaults to it; a different value is refused.
-     * Other services keep the entered quantity.
+     * What the letter form starts with: the approved visit count of a multi-visit plan (unit "زيارة"), else the quantity and unit of the
+     * quotation round the recommended offer came from. The server decides this so the form never opens at a made-up 1.
+     *
+     * @return array{quantity: int|float|null, unit: ?string, source: ?string}
+     */
+    public static function defaultsFor(RahaCase $c): array
+    {
+        $plan = $c->visit_plan;
+        if (($plan['deliveryType'] ?? null) === 'multiple_visits' && VisitGuard::isPositiveInt($plan['approvedVisitCount'] ?? null)) {
+            return ['quantity' => (int) $plan['approvedVisitCount'], 'unit' => 'زيارة', 'source' => 'approved_visits'];
+        }
+        $round = ($id = $c->preferred_quotation['roundId'] ?? null) ? \Modules\Quotations\Models\QuotationRound::query()->find($id) : null;
+        if ($round && (float) $round->quantity > 0) {
+            $q = (float) $round->quantity;
+
+            return ['quantity' => floor($q) === $q ? (int) $q : $q, 'unit' => trim((string) $round->unit) ?: 'زيارة', 'source' => 'quotation'];
+        }
+
+        return ['quantity' => null, 'unit' => null, 'source' => null];
+    }
+
+    /**
+     * Multi-visit services: the letter quantity IS the approved visit count (a missing one defaults to it, a different one is refused).
+     * Other services: a missing quantity defaults to the chosen quotation's quantity; an entered one is kept.
      */
     public static function withApprovedQuantity(RahaCase $c, array $input): array
     {
-        $plan = $c->visit_plan;
-        $count = ($plan['deliveryType'] ?? null) === 'multiple_visits' && VisitGuard::isPositiveInt($plan['approvedVisitCount'] ?? null) ? (int) $plan['approvedVisitCount'] : null;
-        if ($count === null) {
-            return $input;
-        }
+        $d = self::defaultsFor($c);
         $given = $input['quantity'] ?? null;
-        if ($given === null || $given === '' || (is_numeric($given) && (float) $given === 0.0)) {
-            $input['quantity'] = $count;
-        } elseif (! is_numeric($given) || (float) $given !== (float) $count) {
-            throw new DomainRuleException("كمية خطاب التعميد يجب أن تساوي عدد الزيارات المعتمد ({$count}).");
+        $empty = $given === null || $given === '' || (is_numeric($given) && (float) $given === 0.0);
+        if ($d['source'] === 'approved_visits') {
+            if ($empty) {
+                $input['quantity'] = $d['quantity'];
+            } elseif (! is_numeric($given) || (float) $given !== (float) $d['quantity']) {
+                throw new DomainRuleException("كمية خطاب التعميد يجب أن تساوي عدد الزيارات المعتمد ({$d['quantity']}).");
+            }
+        } elseif ($empty && $d['quantity'] !== null) {
+            $input['quantity'] = $d['quantity'];
+        }
+        if (trim((string) ($input['unit'] ?? '')) === '' && $d['unit'] !== null && $d['quantity'] !== null) {
+            $input['unit'] = $d['unit'];
         }
 
         return $input;
@@ -308,7 +334,7 @@ class AuthorizationService
             ]);
             $fresh = RahaCase::query()->lockForUpdate()->findOrFail($caseId);
             $this->finance->record($fresh, $a, 'provider_assigned', $u, "تم إسناد الخدمة لمقدم الخدمة {$l->provider_name}", [
-                'beneficiaryText' => 'جاري التنسيق لتقديم الخدمة.', 'notify' => ['title' => 'تم تعميدكم وإسناد خدمة إليكم', 'roles' => ['provider'], 'providerId' => $l->provider_id],
+                'beneficiaryText' => 'جاري التنسيق لتقديم الخدمة.', 'notify' => ['category' => 'assignment', 'title' => 'تم تعميدكم وإسناد خدمة إليكم', 'roles' => ['provider'], 'providerId' => $l->provider_id],
             ]);
 
             return $asg;
