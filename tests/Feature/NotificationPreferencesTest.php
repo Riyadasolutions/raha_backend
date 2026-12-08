@@ -51,4 +51,15 @@ class NotificationPreferencesTest extends TestCase
         $this->assertTrue($t->contains('إسناد'));
         $this->assertTrue($t->contains('إشعار عام'), 'uncategorised notifications are never hidden');
     }
+
+    public function test_every_kind_of_account_that_opens_settings_gets_its_preferences_not_a_404(): void
+    {
+        foreach (['admin', 'provider', 'manager', 'finance'] as $role) {
+            $this->asRole($role)->getJson('/api/v1/auth/notification-preferences')->assertOk()
+                ->assertJsonPath('data.newTasks', true)->assertJsonPath('data.sound', false);
+        }
+        $this->getJson('/api/v1/auth/notification-preferences')->assertOk(); // still the last user
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', '')->getJson('/api/v1/auth/notification-preferences')->assertStatus(401);
+    }
 }
