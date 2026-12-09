@@ -470,6 +470,57 @@ class QuotationService
             ->map(fn (QuotationInvitation $i) => QuotationPresenter::provider($rounds->get($i->quotation_round_id), $i))->values();
     }
 
+    public const PROVIDER_MAX_PER_PAGE = 100;
+
+    private const SUBMITTED_VIEWS = ['submitted', 'selected', 'not_selected'];
+
+    /**
+     * One page of the provider's invitations (same rows as forProvider, so the answer stays small for a provider with hundreds of invitations).
+     * Filters: q (round / request number, service, city), view ('submitted' = submitted + selected + not_selected, or one view), submittedOnly,
+     * from / to (day the invitation was sent). sort = deadline | sent. Only the rows of the page are built in full.
+     *
+     * @param  array{page?: mixed, perPage?: mixed, q?: ?string, view?: ?string, submittedOnly?: mixed, from?: ?string, to?: ?string, sort?: ?string}  $f
+     * @return array{data: list<array>, meta: array{total: int, page: int, perPage: int, lastPage: int}}
+     */
+    public function pageForProvider(User $u, array $f): array
+    {
+        $perPage = max(1, min(self::PROVIDER_MAX_PER_PAGE, (int) ($f['perPage'] ?? 10)));
+        $empty = ['data' => [], 'meta' => ['total' => 0, 'page' => 1, 'perPage' => $perPage, 'lastPage' => 1]];
+        if (! $this->isProviderWith($u, 'provider.quotations.viewOwn')) {
+            return $empty;
+        }
+        $invs = QuotationInvitation::query()->where('provider_id', $u->provider_id)->get();
+        $rounds = QuotationRound::query()->with(['invitations', 'quotations'])->whereIn('id', $invs->pluck('quotation_round_id')->unique())
+            ->where('status', '!=', 'draft')->get()->keyBy('id');
+        $needle = mb_strtolower(trim((string) ($f['q'] ?? '')));
+        $view = (string) ($f['view'] ?? '');
+        $submittedOnly = filter_var($f['submittedOnly'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $from = trim((string) ($f['from'] ?? '')) ?: null;
+        $to = trim((string) ($f['to'] ?? '')) ?: null;
+
+        $rows = $invs->filter(fn ($i) => $rounds->has($i->quotation_round_id))->map(fn (QuotationInvitation $i) => ['i' => $i, 'r' => $rounds->get($i->quotation_round_id)])
+            ->map(fn ($x) => $x + ['view' => QuotationRules::invitationView($x['r'], $x['i'])])
+            ->filter(function ($x) use ($needle, $view, $submittedOnly, $from, $to) {
+                $day = $x['i']->sent_at?->format('Y-m-d') ?? '';
+
+                return (! $submittedOnly || in_array($x['view'], self::SUBMITTED_VIEWS, true))
+                    && ($view === '' || ($view === 'submitted' ? in_array($x['view'], self::SUBMITTED_VIEWS, true) : $x['view'] === $view))
+                    && ($needle === '' || str_contains(mb_strtolower("{$x['r']->id} {$x['r']->request_number} {$x['r']->service} {$x['r']->city}"), $needle))
+                    && ($from === null || $day >= $from) && ($to === null || $day <= $to);
+            });
+        $rows = ($f['sort'] ?? 'deadline') === 'sent'
+            ? $rows->sortByDesc(fn ($x) => $x['i']->sent_at?->getTimestamp() ?? 0)
+            : $rows->sortBy(fn ($x) => $x['r']->deadline?->getTimestamp() ?? PHP_INT_MAX);
+        $total = $rows->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($lastPage, (int) ($f['page'] ?? 1)));
+
+        return [
+            'data' => $rows->slice(($page - 1) * $perPage, $perPage)->map(fn ($x) => QuotationPresenter::provider($x['r'], $x['i']))->values()->all(),
+            'meta' => ['total' => $total, 'page' => $page, 'perPage' => $perPage, 'lastPage' => $lastPage],
+        ];
+    }
+
     public function invitation(string $invitationId, User $u): array
     {
         return $this->forProvider($u)->first(fn ($v) => $v['invitation']['id'] === $invitationId)

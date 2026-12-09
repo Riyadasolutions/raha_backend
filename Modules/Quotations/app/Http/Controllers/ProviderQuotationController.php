@@ -39,6 +39,17 @@ class ProviderQuotationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // With `page` (or `perPage`) the answer is one page + meta; without them it stays the whole list (dashboard, detail pages).
+        if ($request->hasAny(['page', 'perPage'])) {
+            $f = $request->validate([
+                'page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1'], 'q' => ['nullable', 'string', 'max:120'],
+                'view' => ['nullable', 'string', 'max:30'], 'submittedOnly' => ['nullable', 'boolean'], 'sort' => ['nullable', 'in:deadline,sent'],
+                'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+            ], ['date_format' => 'تاريخ غير صالح.', 'integer' => 'قيمة غير صالحة.', 'in' => 'قيمة غير صالحة.']);
+
+            return response()->json($this->quotations->pageForProvider($request->user(), $f));
+        }
+
         return response()->json(['data' => $this->quotations->forProvider($request->user())]);
     }
 
