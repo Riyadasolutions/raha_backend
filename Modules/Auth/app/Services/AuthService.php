@@ -211,6 +211,16 @@ class AuthService
         ])->refresh();
     }
 
+    /** Same wording the staff rule uses, so both portals refuse common passwords with one message. */
+    public const COMMON_PASSWORD_MESSAGE = 'كلمة المرور لا تحقق سياسة الأمان: ليست كلمة مرور شائعة أو سهلة التخمين';
+
+    /** True when the policy forbids common passwords and this one is common or easy to guess. */
+    public static function beneficiaryPasswordCommon(string $password, array $context = []): bool
+    {
+        return SecurityPolicy::get()['preventCommonPasswords']
+            && (in_array(mb_strtolower($password), raha('rbac.commonPasswords', []), true) || SecurityPolicy::guessable($password, $context));
+    }
+
     /** Front beneficiary password strength: length ≥ 8 and at least 3 of 4 classes. */
     public static function beneficiaryPasswordOk(string $password): bool
     {
@@ -273,6 +283,9 @@ class AuthService
         if ($user->isBeneficiary()) {
             if (! self::beneficiaryPasswordOk($next)) {
                 throw new DomainRuleException('كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل تتضمن حروفًا وأرقامًا ورموزًا.');
+            }
+            if (self::beneficiaryPasswordCommon($next, SecurityPolicy::contextOf($user))) {
+                throw new DomainRuleException(self::COMMON_PASSWORD_MESSAGE);
             }
         } elseif (! SecurityPolicy::passwordValid($next, SecurityPolicy::contextOf($user))) {
             $failed = collect(SecurityPolicy::passwordRules($next, null, SecurityPolicy::contextOf($user)))->firstWhere('ok', false);

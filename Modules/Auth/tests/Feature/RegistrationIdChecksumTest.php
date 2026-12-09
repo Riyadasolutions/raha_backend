@@ -11,7 +11,7 @@ class RegistrationIdChecksumTest extends TestCase
 {
     private function register(string $type, string $id)
     {
-        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'تجربة', 'familyName' => 'هوية', 'idType' => $type, 'idNumber' => $id, 'password' => 'Raha#Benef2026x']);
+        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'تجربة', 'familyName' => 'هوية', 'idType' => $type, 'idNumber' => $id, 'password' => 'Xk9#mQ2vLp7!']);
     }
 
     public function test_checksum_algorithm_known_values(): void

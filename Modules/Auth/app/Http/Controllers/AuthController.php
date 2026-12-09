@@ -67,6 +67,9 @@ class AuthController extends Controller
         if (! AuthService::beneficiaryPasswordOk($data['password'])) {
             throw new DomainRuleException('كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل تتضمن حروفًا وأرقامًا ورموزًا.');
         }
+        if (AuthService::beneficiaryPasswordCommon($data['password'], [$data['firstName'], $data['familyName'], $data['idNumber']])) {
+            throw new DomainRuleException(AuthService::COMMON_PASSWORD_MESSAGE);
+        }
 
         return response()->json($this->auth->register($data), 201);
     }

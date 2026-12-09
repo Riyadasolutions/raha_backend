@@ -274,4 +274,23 @@ class ReportsTest extends ReportsTestCase
         $this->assertSame(2, $rows['علاج طبيعي منزلي']['cells'][1], 'one row per service, under its current name');
         $this->assertFalse($rows->has('علاج طبيعي'));
     }
+
+    /** RAHA-150: older requests saved with the service name but no id used to make a second row and escape the service filter. */
+    public function test_a_request_saved_with_the_name_only_joins_its_services_row_and_filter(): void
+    {
+        $this->clearCases();
+        $this->make('REQ-000030', ['service' => 'تمريض منزلي', 'service_id' => 'SRV-001']);
+        $this->make('REQ-000031', ['service' => 'تمريض منزلي', 'service_id' => null]);
+        $this->make('REQ-000032', ['service' => 'تمريض منزلي', 'service_id' => null]);
+        $this->make('REQ-000033', ['service' => 'علاج طبيعي', 'service_id' => null]);
+
+        $rows = collect($this->report('manager', 'services')->assertOk()->json('data.rows'));
+        $this->assertSame(['تمريض منزلي' => 3, 'علاج طبيعي منزلي' => 1], $rows->mapWithKeys(fn ($r) => [$r['cells'][0] => $r['cells'][1]])->all(), 'one row per service');
+        $this->assertSame(4, $rows->sum(fn ($r) => $r['cells'][1]), 'adds up to the total requests card');
+
+        $ids = fn (string $service) => array_column($this->report('manager', 'requests', ['service' => $service])->json('data.rows'), 'caseId');
+        $this->assertEqualsCanonicalizing(['REQ-000030', 'REQ-000031', 'REQ-000032'], $ids('SRV-001'), 'the id filter finds the name-only requests');
+        $this->assertSame(['REQ-000033'], $ids('SRV-002'));
+        $this->assertSame(['SRV-001', 'SRV-002'], collect($this->report('manager', 'options')->json('data.services'))->pluck('id')->sort()->values()->all());
+    }
 }

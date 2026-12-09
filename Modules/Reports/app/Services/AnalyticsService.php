@@ -135,7 +135,7 @@ class AnalyticsService
     }
 
     /** Catalog id for a request's service (current id, legacy id, or legacy/current name). */
-    private static function serviceKey(RahaCase $c, Collection $services): ?string
+    public static function serviceKey(RahaCase $c, Collection $services): ?string
     {
         $id = $c->service_id;
         if ($id && $services->has($id)) {

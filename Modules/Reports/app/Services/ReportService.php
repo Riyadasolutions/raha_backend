@@ -87,14 +87,16 @@ class ReportService
     {
         $now ??= (int) Carbon::now()->getTimestampMs();
         $groups = WorkflowConfig::statusGroups();
+        $catalog = empty($f['service']) ? collect() : Service::query()->pluck('name', 'id');
 
-        return $cases->filter(function (RahaCase $c) use ($f, $now, $groups) {
+        return $cases->filter(function (RahaCase $c) use ($f, $now, $groups, $catalog) {
             $created = Lifecycle::ms($c->created_at);
             $day = self::day($c->created_at);
 
             return (empty($f['days']) || ($created <= $now && $now - $created <= ((float) $f['days']) * 86400000))
                 && (empty($f['from']) || $day >= $f['from']) && (empty($f['to']) || $day <= $f['to'])
-                && (empty($f['service']) || $c->service_id === $f['service'] || $c->service === $f['service']) // by id (survives a rename); the old name still works
+                // By id (survives a rename); the old name still works; an older request saved with the name only is found through the catalog (same lookup as the analytics).
+                && (empty($f['service']) || $c->service_id === $f['service'] || $c->service === $f['service'] || AnalyticsService::serviceKey($c, $catalog) === $f['service'])
                 && (empty($f['status']) || in_array($c->status, $groups[$f['status']]['statuses'] ?? [], true))
                 && (empty($f['city']) || $c->city === $f['city'])
                 && (empty($f['provider']) || $c->provider_id === $f['provider'])
@@ -127,10 +129,10 @@ class ReportService
     private function serviceOptions(Collection $cases): array
     {
         $services = Service::query()->orderBy('id')->get(['id', 'name']);
-        $byName = $services->pluck('id', 'name');
-        $used = $cases->map(fn (RahaCase $c) => $c->service_id ?: ($byName[$c->service] ?? null))->filter()->unique();
+        $names = $services->pluck('name', 'id');
+        $used = $cases->map(fn (RahaCase $c) => AnalyticsService::serviceKey($c, $names) ?? ($c->service_id ?: null))->filter()->unique();
         $out = $services->filter(fn ($s) => $used->contains($s->id))->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()->all();
-        $orphans = $cases->filter(fn (RahaCase $c) => ! $c->service_id && ! isset($byName[$c->service]) && trim((string) $c->service) !== '')->pluck('service')->unique();
+        $orphans = $cases->filter(fn (RahaCase $c) => ! $c->service_id && AnalyticsService::serviceKey($c, $names) === null && trim((string) $c->service) !== '')->pluck('service')->unique();
         foreach ($orphans as $name) {
             $out[] = ['id' => $name, 'name' => $name];
         }
@@ -279,7 +281,9 @@ class ReportService
         }
         if ($kind === 'services' || $kind === 'providers') {
             // Providers report: an internal-team request carries a provider name but no provider id; it gets its own row (marked internal) instead of being dropped.
-            $keyOf = fn (RahaCase $c) => $kind === 'services' ? ($c->service_id ?: $c->service) : ($c->provider_id ?: (trim((string) $c->provider) !== '' ? self::INTERNAL_PREFIX.trim((string) $c->provider) : null));
+            $catalog = Service::query()->pluck('name', 'id');
+            // One row per catalog service: an older request saved with the name only joins the row of its service (same lookup as the analytics).
+            $keyOf = fn (RahaCase $c) => $kind === 'services' ? (AnalyticsService::serviceKey($c, $catalog) ?? ($c->service_id ?: $c->service)) : ($c->provider_id ?: (trim((string) $c->provider) !== '' ? self::INTERNAL_PREFIX.trim((string) $c->provider) : null));
             $providerNames = Provider::query()->pluck('name', 'id');
             $serviceNames = Service::query()->pluck('name', 'id');
             $rows = $cases->map($keyOf)->filter()->unique()->values()->map(function ($key) use ($cases, $keyOf, $kind, $providerNames, $serviceNames, $finance) {

@@ -11,7 +11,7 @@ class MarkupRejectionTest extends TestCase
 {
     private function register(string $first, string $family = 'العمر')
     {
-        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => $first, 'familyName' => $family, 'idType' => 'هوية وطنية', 'idNumber' => '1000000008', 'password' => 'Raha#Benef2026x']);
+        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => $first, 'familyName' => $family, 'idType' => 'هوية وطنية', 'idNumber' => '1000000008', 'password' => 'Xk9#mQ2vLp7!']);
     }
 
     public function test_a_name_with_code_or_a_formula_is_refused_and_no_account_is_created(): void
