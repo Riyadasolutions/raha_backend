@@ -23,9 +23,17 @@ class MarkupRejectionTest extends TestCase
         $this->assertFalse(User::query()->where('national_id', '1000000008')->exists());
     }
 
-    public function test_names_in_any_script_with_spaces_apostrophe_and_hyphen_are_accepted(): void
+    public function test_a_name_with_a_dash_or_apostrophe_is_refused(): void
     {
-        $this->register("Anne-Marie O'Neil", 'عبد الرحمن')->assertCreated();
+        foreach (['Anne-Marie', "O'Neil", 'محمد-علي', 'سلمى_'] as $bad) {
+            $this->register($bad)->assertStatus(422);
+        }
+        $this->assertFalse(User::query()->where('national_id', '1000000008')->exists());
+    }
+
+    public function test_names_in_any_script_with_spaces_are_accepted(): void
+    {
+        $this->register('Anne Marie', 'عبد الرحمن')->assertCreated();
     }
 
     public function test_markup_in_free_text_is_refused_on_any_write_and_nothing_is_saved(): void
@@ -40,10 +48,12 @@ class MarkupRejectionTest extends TestCase
 
     public function test_the_markup_detector_flags_tags_and_javascript_urls_but_not_ordinary_text(): void
     {
-        foreach (['<script>x</script>', '<img src=x onerror=1>', '</div>', '<!-- x -->', ' < a href', 'javascript:alert(1)'] as $bad) {
+        foreach (['<script>x</script>', '<img src=x onerror=1>', '</div>', '<!-- x -->', ' < a href', 'javascript:alert(1)',
+            '&lt;img src=x onerror=alert(1)&gt;', '&#60;script&#62;', '&amp;lt;b&amp;gt;', 'x" onmouseover="alert(1)', "x' style='color:red",
+            '=HYPERLINK("http://x","a")', '@SUM(1+1)', '+cmd|calc', '-cmd(1)'] as $bad) {
             $this->assertTrue(RejectMarkup::looksLikeMarkup($bad), $bad);
         }
-        foreach (['ضغط الدم < 90 و السكر > 200', 'a < 5', 'نص عادي', '5<6', 'يوم 1 > يوم 2', "Fred's & Sons"] as $ok) {
+        foreach (['ضغط الدم < 90 و السكر > 200', 'a < 5', 'نص عادي', '5<6', 'يوم 1 > يوم 2', "Fred's & Sons", '+966501234567', '-5 درجات', 'condition=stable', 'سكر 120 و ضغط 80/120', 'قال "تمام" وخرج'] as $ok) {
             $this->assertFalse(RejectMarkup::looksLikeMarkup($ok), $ok);
         }
     }

@@ -43,8 +43,8 @@ class AuthController extends Controller
     }
 
     /** POST /auth/beneficiary/register {firstName, familyName, idType, idNumber, password} */
-    /** A person's name: letters of any script, marks, spaces, apostrophe and hyphen. Never digits, symbols or markup. */
-    public const NAME_PATTERN = "/^[\p{L}\p{M}\s'’\-]+$/u";
+    /** A person's name: letters of any script, marks and spaces only. Never digits, hyphens, symbols or markup. */
+    public const NAME_PATTERN = "/^[\p{L}\p{M}\s]+$/u";
 
     public function register(Request $request): JsonResponse
     {

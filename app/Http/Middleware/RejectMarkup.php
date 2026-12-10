@@ -29,7 +29,22 @@ class RejectMarkup
 
     public static function looksLikeMarkup(string $v): bool
     {
-        return (bool) preg_match('/<\s*\/?\s*[a-z!?]|javascript\s*:/i', $v);
+        // Entity-encoded tags (&lt; &#60; &#x3c;) are the same payload once something decodes them.
+        $decoded = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        foreach ([$v, $decoded] as $s) {
+            if (preg_match('/<\s*\/?\s*[a-z!?]|javascript\s*:|vbscript\s*:|\bdata\s*:\s*text\/html/i', $s)) {
+                return true;
+            }
+            // An event handler, or an attribute written after a quote that closes the one it was typed into (" onmouseover="…").
+            if (preg_match('/(?<![a-z0-9])on[a-z]{3,}\s*=|["\']\s*[\w:-]+\s*=\s*["\']?/i', $s)) {
+                return true;
+            }
+            // A spreadsheet formula: =…, @SUM(…), +cmd|…, -cmd(…).
+            if (preg_match('/^\s*[=＝]|^\s*[@+\-]\s*[a-z]+\s*[(|!]/iu', $s)) {
+                return true;
+            }
+        }
+        return (bool) preg_match('/&(?:amp;)*(?:lt|gt|#0*60|#0*62|#x0*3[ce]);/i', $v);
     }
 
     private function hasMarkup(array $data): bool
