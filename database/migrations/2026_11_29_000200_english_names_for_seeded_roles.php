@@ -7,16 +7,16 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     private const EN = [
-        'admin' => 'System administrator',
+        'admin' => 'System Administrator',
         'auditor' => 'Auditor',
-        'medical' => 'Medical specialist',
-        'social' => 'Social researcher',
-        'manager' => 'Healthcare manager',
+        'medical' => 'Medical Specialist',
+        'social' => 'Social Researcher',
+        'manager' => 'Healthcare Manager',
         'finance' => 'Accountant',
-        'executive' => 'Executive director',
-        'team' => 'Internal medical team',
-        'relations' => 'Patient relations',
-        'provider' => 'External service provider',
+        'executive' => 'Executive Director',
+        'team' => 'Internal Medical Team',
+        'relations' => 'Patient Relations',
+        'provider' => 'External Service Provider',
     ];
 
     public function up(): void

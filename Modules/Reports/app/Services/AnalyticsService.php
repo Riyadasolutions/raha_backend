@@ -184,7 +184,8 @@ class AnalyticsService
         }
         $services = [];
         foreach ($groups as $key => $g) {
-            $services[] = ['key' => (string) $key, 'label' => $g['label'], 'count' => $g['count'], 'percent' => self::pct($g['count'], $period->count())];
+            // A catalog service is shown under its current name, like the reports; an unknown one keeps the newest saved name.
+            $services[] = ['key' => (string) $key, 'label' => $catalog[$key] ?? $g['label'], 'count' => $g['count'], 'percent' => self::pct($g['count'], $period->count())];
         }
         usort($services, fn ($a, $b) => ($b['count'] <=> $a['count']) ?: self::compare($a['label'], $b['label']));
 

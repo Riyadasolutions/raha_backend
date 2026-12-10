@@ -291,6 +291,8 @@ class ReportsTest extends ReportsTestCase
         $ids = fn (string $service) => array_column($this->report('manager', 'requests', ['service' => $service])->json('data.rows'), 'caseId');
         $this->assertEqualsCanonicalizing(['REQ-000030', 'REQ-000031', 'REQ-000032'], $ids('SRV-001'), 'the id filter finds the name-only requests');
         $this->assertSame(['REQ-000033'], $ids('SRV-002'));
+        $reqRow = collect($this->report('manager', 'requests', ['service' => 'SRV-002'])->json('data.rows'))->first();
+        $this->assertSame('علاج طبيعي منزلي', $reqRow['cells'][2], 'the requests report names the service like the services report and the analytics');
         $this->assertSame(['SRV-001', 'SRV-002'], collect($this->report('manager', 'options')->json('data.services'))->pluck('id')->sort()->values()->all());
     }
 }

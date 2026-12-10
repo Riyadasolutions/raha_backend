@@ -87,7 +87,7 @@ class AnalyticsTest extends ReportsTestCase
         $this->mk('X1', 'B2', 'غسيل كلى منزلي', 'SRV-006', '2026-03-01T00:00:00Z');
         $this->mk('C1', 'B2', 'الأدوية', 'SRV-010', '2026-03-01T00:00:00Z');
         $a = $this->compute(self::NONE, [self::reg('B1', 'a', ''), self::reg('B2', 'a', '')]);
-        $this->assertSame(['key' => 'SRV-002', 'label' => 'علاج طبيعي', 'count' => 4], array_intersect_key($a['services'][0], ['key' => 1, 'label' => 1, 'count' => 1]));
+        $this->assertSame(['key' => 'SRV-002', 'label' => 'علاج طبيعي منزلي', 'count' => 4], array_intersect_key($a['services'][0], ['key' => 1, 'label' => 1, 'count' => 1]));
         $this->assertSame(['الأدوية', 'غسيل كلى منزلي'], array_column(array_slice($a['services'], 1), 'label'));
         $this->assertSame($a['totalRequests'], array_sum(array_column($a['services'], 'count')));
     }

@@ -252,6 +252,14 @@ class ReportService
         return $s['current'] || str_starts_with($s['source'], 'مدة جارية') ? 'مدة جارية' : ($s['exitedAt'] !== null ? 'مدة مكتملة' : 'خروج غير مسجل');
     }
 
+    /** A request's service under its CURRENT catalog name (older requests keep the name they were saved with), so every report and the analytics say the same thing. */
+    private static function serviceNameOf(): \Closure
+    {
+        $catalog = Service::query()->pluck('name', 'id');
+
+        return fn (RahaCase $c): string => (string) ((($k = AnalyticsService::serviceKey($c, $catalog)) !== null ? ($catalog[$k] ?? null) : null) ?? $c->service);
+    }
+
     /** Front buildReport (masking: beneficiaries.view names, beneficiaries.viewSensitive comments, finance.ledger.view amounts/finance spans). */
     public function build(string $kind, Collection $cases, User $u, ?int $now = null): array
     {
@@ -262,10 +270,11 @@ class ReportService
         $finance = $this->perms->has($u, 'finance.ledger.view');
         $beneficiary = fn (RahaCase $c) => $names ? $c->beneficiary : self::MASKED;
         $stageLabel = fn (RahaCase $c) => WorkflowConfig::stageLabel($c->status) ?? $c->status;
+        $svc = self::serviceNameOf();
 
         if ($kind === 'requests' || $kind === 'cases') {
             return ['head' => ['رقم الطلب', 'المستفيد', 'الخدمة', 'المدينة', 'تاريخ الطلب', 'الحالة', 'المرحلة', 'مقدم الخدمة'], 'rows' => $cases->map(fn (RahaCase $c) => [
-                'key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $beneficiary($c), $c->service, $c->city, self::date($c->created_at), $stageLabel($c), Lifecycle::reportStage($c->status), $c->provider ?? '—'],
+                'key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $beneficiary($c), $svc($c), $c->city, self::date($c->created_at), $stageLabel($c), Lifecycle::reportStage($c->status), $c->provider ?? '—'],
             ])->values()->all()];
         }
         if ($kind === 'beneficiaries') {
@@ -305,7 +314,7 @@ class ReportService
             $labels = ['upcoming' => 'قادم', 'visited' => 'تمت الزيارة', 'cancelled' => 'ملغي', 'rescheduled' => 'أعيدت جدولته'];
 
             return ['head' => ['رقم الطلب', 'المستفيد', 'الخدمة', 'التاريخ', 'الوقت', 'مقدم الخدمة', 'حالة الموعد'], 'rows' => $cases->filter(fn ($c) => ! empty($c->appointment))->map(fn (RahaCase $c) => [
-                'key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $beneficiary($c), $c->service, $c->appointment['date'] ?? '', $c->appointment['time'] ?? '', $c->provider ?? '—', $labels[$c->appointment['status'] ?? ''] ?? ''],
+                'key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $beneficiary($c), $svc($c), $c->appointment['date'] ?? '', $c->appointment['time'] ?? '', $c->provider ?? '—', $labels[$c->appointment['status'] ?? ''] ?? ''],
             ])->values()->all()];
         }
         if ($kind === 'ratings') {
@@ -313,10 +322,10 @@ class ReportService
             foreach ($cases as $c) {
                 $r = $c->evaluation['rating'] ?? null;
                 if (is_numeric($r) && $r >= 1 && $r <= 5) {
-                    $rows[] = ['key' => $c->id.'service', 'caseId' => $c->id, 'cells' => [$c->id, 'تقييم الخدمة', $c->provider ?? '—', $c->service, $r, '—', self::date($c->evaluation['at'] ?? null), $comments ? ($c->evaluation['comment'] ?? '') : self::MASKED]];
+                    $rows[] = ['key' => $c->id.'service', 'caseId' => $c->id, 'cells' => [$c->id, 'تقييم الخدمة', $c->provider ?? '—', $svc($c), $r, '—', self::date($c->evaluation['at'] ?? null), $comments ? ($c->evaluation['comment'] ?? '') : self::MASKED]];
                 }
                 if ($s = $c->request_survey) {
-                    $rows[] = ['key' => $c->id.'request', 'caseId' => $c->id, 'cells' => [$c->id, 'تجربة تقديم الطلب', '—', $c->service, $s['ease'] ?? '', $s['clarity'] ?? '', self::date($s['at'] ?? null), $comments ? ($s['comment'] ?? '') : self::MASKED]];
+                    $rows[] = ['key' => $c->id.'request', 'caseId' => $c->id, 'cells' => [$c->id, 'تجربة تقديم الطلب', '—', $svc($c), $s['ease'] ?? '', $s['clarity'] ?? '', self::date($s['at'] ?? null), $comments ? ($s['comment'] ?? '') : self::MASKED]];
                 }
             }
 
@@ -332,10 +341,10 @@ class ReportService
                 $c = $d['c'];
                 $spans = array_values(array_filter($d['spans'], fn ($s) => $finance || ! str_contains($s['source'], Lifecycle::FINANCE_SOURCE)));
                 if (! $spans) {
-                    $rows[] = ['key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $c->service, $c->provider ?? '—', $stageLabel($c), Lifecycle::reportStage($c->status), self::NA, self::NA, self::NA, 'سجل تاريخي غير مكتمل', 'لا توجد أحداث انتقال موثقة']];
+                    $rows[] = ['key' => $c->id, 'caseId' => $c->id, 'cells' => [$c->id, $svc($c), $c->provider ?? '—', $stageLabel($c), Lifecycle::reportStage($c->status), self::NA, self::NA, self::NA, 'سجل تاريخي غير مكتمل', 'لا توجد أحداث انتقال موثقة']];
                 }
                 foreach ($spans as $i => $s) {
-                    $rows[] = ['key' => $c->id.'-'.$i, 'caseId' => $c->id, 'cells' => [$s['caseId'], $c->service, $c->provider ?? '—', $stageLabel($c), $s['stage'],
+                    $rows[] = ['key' => $c->id.'-'.$i, 'caseId' => $c->id, 'cells' => [$s['caseId'], $svc($c), $c->provider ?? '—', $stageLabel($c), $s['stage'],
                         self::date($s['enteredAt']), self::date($s['exitedAt']), Lifecycle::duration($s['hours']), self::spanKind($s), $s['source']]];
                 }
             }
@@ -368,10 +377,11 @@ class ReportService
         $details = $history ? $this->performanceData($cases, $now)['details']
             : $cases->map(fn ($c) => ['c' => $c, 'spans' => [], 'completion' => null, 'delay' => ['delayed' => false, 'deadline' => null, 'elapsed' => null], 'elapsed' => null])->all();
         $rows = [];
+        $svc = self::serviceNameOf();
         foreach ($details as $d) {
             $c = $d['c'];
-            $total = $history ? ($c->status === 'archived' ? ($d['completion']['hours'] ?? null) : ($c->status === 'rejected' ? null : $d['elapsed'])) : null;
-            $base = [$c->id, Lifecycle::reportStage($c->status), $c->service, $c->provider ?? '—', WorkflowConfig::stageLabel($c->status) ?? $c->status,
+            $total =$history ? ($c->status === 'archived' ? ($d['completion']['hours'] ?? null) : ($c->status === 'rejected' ? null : $d['elapsed'])) : null;
+            $base = [$c->id, Lifecycle::reportStage($c->status), $svc($c), $c->provider ?? '—', WorkflowConfig::stageLabel($c->status) ?? $c->status,
                 $c->status === 'archived' ? 'مؤرشفة' : ($c->status === 'rejected' ? 'مرفوضة' : 'قيد المعالجة'), Lifecycle::duration($total), Lifecycle::departmentOf($c->status),
                 ! $history ? self::MASKED : (! $d['delay']['deadline'] ? 'غير قابل للقياس' : ($d['delay']['delayed'] ? 'متأخر بموعد محدد' : 'ضمن الموعد')), $d['delay']['deadline'] ?? self::NA];
             $spans = array_values(array_filter($d['spans'], fn ($s) => $finance || ! str_contains($s['source'], Lifecycle::FINANCE_SOURCE)));

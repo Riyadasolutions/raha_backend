@@ -1,4 +1,9 @@
 {
+  "سيتم إنهاء تقديم الخدمة وتحويل الطلب إلى علاقات المرضى. لا يمكن التراجع عن هذا الإجراء.": "The service delivery will end and the request will move to Patient Relations. This action cannot be undone.",
+  "سيتم اعتماد تأكيد وتقييم المستفيد وتحويل الطلب إلى المالية.": "The beneficiary's confirmation and rating will be approved and the request will move to Finance.",
+  "ستتحول الالتزامات إلى خصم فعلي من المحافظ، ويُؤرشف الطلب فيصبح للقراءة فقط. لا يمكن التراجع عن هذا الإجراء.": "The commitments will become an actual deduction from the wallets, and the request will be archived and become read-only. This action cannot be undone.",
+  "أؤكد تنفيذ هذا الإجراء": "I confirm carrying out this action",
+  "يرجى تأكيد تنفيذ هذا الإجراء.": "Please confirm carrying out this action.",
   "\"طلباتي\" لمتابعة الحالة.": "Use \"My Requests\" to follow up on status.",
   "$/.test(d.mobile)) x['mobile'] = 'رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام.'; if (!d.department.trim()) x['department'] = 'القسم مطلوب.'; if (!d.roleIds.length) x['roles'] = 'اختر دورًا واحدًا على الأقل.'; if (needsProvider && !d.providerId) x['provider'] = 'اختر مقدم الخدمة المرتبط.'; if (d.expiresAt && new Date(d.expiresAt).getTime()": "$/.test(d.mobile)) x['mobile'] = 'Mobile number must start with 05 and consist of 10 digits.'; if (!d.department.trim()) x['department'] = 'Department is required.'; if (!d.roleIds.length) x['roles'] = 'Select at least one role.'; if (needsProvider && !d.providerId) x['provider'] = 'Select the associated service provider.'; if (d.expiresAt && new Date(d.expiresAt).getTime()",
   "$/.test(d.nationalId)) x['nationalId'] = 'رقم هوية من ١٠ أرقام يبدأ بـ 1 أو 2.'; if (!/^05\\d": "$/.test(d.nationalId)) x['nationalId'] = 'ID number of 10 digits starting with 1 or 2.'; if (!/^05\\d",
