@@ -12,6 +12,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -59,4 +60,15 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         $exceptions->render(fn (ValidationException $e, Request $request) => $request->is('api/*')
             ? response()->json(['message' => collect($e->errors())->flatten()->first() ?? 'البيانات المدخلة غير صحيحة.', 'errors' => $e->errors()], 422) : null);
+        // Anything else on the API answers a short message only, even when APP_DEBUG is on by mistake: no exception class, file, line or
+        // stack trace ever leaves the server (the details stay in the log, which `report()` still writes).
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+            $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+            $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
+
+            return response()->json(['message' => $status >= 500 ? 'حدث خطأ في الخادم. حاول مرة أخرى لاحقًا.' : ($status === 405 ? 'طريقة الطلب غير مدعومة.' : 'تعذر تنفيذ الطلب.')], $status, $headers);
+        });
     })->create();

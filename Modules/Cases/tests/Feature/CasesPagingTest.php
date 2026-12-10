@@ -62,4 +62,14 @@ class CasesPagingTest extends TestCase
         $this->assertNull($legacy->json('meta'));
         $this->assertCount(RahaCase::count(), $legacy->json('data'));
     }
+
+    /** RAHA-137: counting or listing never downloads diagnosis, salary or applicant contact for every request. */
+    public function test_the_whole_list_carries_no_health_social_or_applicant_details(): void
+    {
+        foreach ($this->asRole('admin')->getJson('/api/v1/cases?includeArchived=1')->assertOk()->json('data') as $row) {
+            foreach (['medical', 'social', 'applicant'] as $k) {
+                $this->assertArrayNotHasKey($k, $row, $row['id'].' '.$k);
+            }
+        }
+    }
 }

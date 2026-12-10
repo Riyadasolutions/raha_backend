@@ -98,7 +98,8 @@ class CaseProjector
             unset($out['verificationCode']);
         }
         if ($light) {
-            unset($out['activities'], $out['comments'], $out['reviews']);
+            // A whole-list answer never carries the health, social or applicant details (diagnosis, salary, mobile…): they come with the request's own page.
+            unset($out['activities'], $out['comments'], $out['reviews'], $out['medical'], $out['social'], $out['applicant']);
         }
         $out['activeTask'] = TaskService::taskFront($c->activeTask());
         $out['availableActions'] = array_column($this->actions->actionsForCase($c, $user), 'key');

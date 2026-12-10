@@ -1,4 +1,6 @@
 {
+  "حدث خطأ في الخادم. حاول مرة أخرى لاحقًا.": "A server error occurred. Please try again later.",
+  "طريقة الطلب غير مدعومة.": "This request method is not supported.",
   "سيتم إنهاء تقديم الخدمة وتحويل الطلب إلى علاقات المرضى. لا يمكن التراجع عن هذا الإجراء.": "The service delivery will end and the request will move to Patient Relations. This action cannot be undone.",
   "سيتم اعتماد تأكيد وتقييم المستفيد وتحويل الطلب إلى المالية.": "The beneficiary's confirmation and rating will be approved and the request will move to Finance.",
   "ستتحول الالتزامات إلى خصم فعلي من المحافظ، ويُؤرشف الطلب فيصبح للقراءة فقط. لا يمكن التراجع عن هذا الإجراء.": "The commitments will become an actual deduction from the wallets, and the request will be archived and become read-only. This action cannot be undone.",
