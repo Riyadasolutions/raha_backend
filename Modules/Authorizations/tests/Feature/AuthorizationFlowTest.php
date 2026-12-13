@@ -35,7 +35,7 @@ class AuthorizationFlowTest extends FinanceTestCase
         $this->assertSame(['ledger' => 5000000, 'reserved' => 0, 'committed' => 100000, 'available' => 4900000], $this->balance('WAL-001'));
         $this->assertSame(['approvalId' => $this->case()->finance['approvalId'], 'stage' => 'authorization_issued', 'configVersion' => 1, 'authorizationId' => $l['id']], $this->case()->finance);
         $this->fin('authorization', self::LETTER, 'manager')->assertStatus(422)->assertJsonPath('message', 'يوجد خطاب تعميد صادر لهذا الطلب.');
-        $this->fin('release', ['reason' => 'x'])->assertStatus(422)->assertJsonPath('message', 'التمويل محول إلى التزام؛ استخدم إلغاء التعميد لعكسه.');
+        $this->fin('release', ['reason' => 'x'], 'executive')->assertStatus(422)->assertJsonPath('message', 'التمويل محول إلى التزام؛ استخدم إلغاء التعميد لعكسه.');
 
         // Provider cannot see the letter before assignment.
         $this->asRole('provider')->getJson("/api/v1/authorizations/{$l['id']}/document")->assertForbidden()->assertJsonPath('message', 'لا تملك صلاحية عرض خطاب التعميد هذا.');

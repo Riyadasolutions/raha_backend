@@ -440,14 +440,22 @@ class FinanceService
         });
     }
 
+    /** Permission that releases this approval's reservation: the final approval, once given, moves it to the Executive Director. */
+    public static function releaseNeeds(FinancialApproval $a): string
+    {
+        return $a->executive ? 'executive.approvals.approve' : 'finance.funding.release';
+    }
+
     public function release(string $caseId, User $user, ?string $why): FinancialApproval
     {
-        $u = $this->need($user, 'finance.funding.release');
+        $u = $user;
         $r = self::reason($why);
 
         return $this->tx(function () use ($caseId, $u, $r) {
             $c = $this->lockCase($caseId, $u);
             $a = self::mustApproval($caseId);
+            // After the Executive Director's final approval only the Executive Director may release the reservation; before it, the usual finance permission.
+            $this->need($u, self::releaseNeeds($a));
             if (in_array($a->stage, ['authorization_issued', 'provider_assigned'], true)) {
                 throw new DomainRuleException('التمويل محول إلى التزام؛ استخدم إلغاء التعميد لعكسه.');
             }

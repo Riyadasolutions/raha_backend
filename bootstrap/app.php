@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('api', \App\Http\Middleware\TranslateApiMessages::class);
         // Authenticated API group: Sanctum bearer token + server-side session policy.
         $middleware->group('raha.auth', ['auth:sanctum', 'session.policy']);
+        // The API has no sign-in page to send a guest to: with no token the answer is always 401 (never a redirect to a missing route).
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());

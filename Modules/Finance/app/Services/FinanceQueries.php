@@ -170,7 +170,7 @@ class FinanceQueries
             ['start', 'بدء المراجعة المالية', $stage === 'pending_review' && $can('finance.funding.review'), 'primary', false],
             ['approve-split', 'اعتماد التوزيع المالي', $a && in_array($a->stage, ['in_review', 'funding_incomplete'], true) && $a->allocations && $can('finance.funding.approve'), 'primary', false],
             ['reserve', 'حجز التمويل', $a && $a->split_approved && ! $a->reserved && ($a->order === 'RESERVE_THEN_APPROVE' || $a->executive) && ! $closed && $can('finance.funding.reserve'), 'primary', false],
-            ['release', 'تحرير الحجز', $a && $a->reserved && ! $closed && $can('finance.funding.release'), 'outline', true],
+            ['release', 'تحرير الحجز', $a && $a->reserved && ! $closed && $can(FinanceService::releaseNeeds($a)), 'outline', true],
             ['return-to-care', 'إعادة الطلب للمراجعة', $open && $can('finance.funding.reject'), 'outline', true],
             ['reject', 'رفض التمويل', $open && $can('finance.funding.reject'), 'danger', true],
             ['executive/approve', 'اعتماد نهائي', $stage === 'pending_executive' && $can('executive.approvals.approve'), 'primary', false],

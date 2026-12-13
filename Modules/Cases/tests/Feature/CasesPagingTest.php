@@ -67,7 +67,7 @@ class CasesPagingTest extends TestCase
     public function test_the_whole_list_carries_no_health_social_or_applicant_details(): void
     {
         foreach ($this->asRole('admin')->getJson('/api/v1/cases?includeArchived=1')->assertOk()->json('data') as $row) {
-            foreach (['medical', 'social', 'applicant'] as $k) {
+            foreach (['medical', 'social', 'applicant', 'mobile'] as $k) {
                 $this->assertArrayNotHasKey($k, $row, $row['id'].' '.$k);
             }
         }

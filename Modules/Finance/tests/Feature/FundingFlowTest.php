@@ -228,4 +228,17 @@ class FundingFlowTest extends FinanceTestCase
         $this->assertSame([], $this->asRole('manager')->getJson('/api/v1/finance/cases/'.self::ID)->json('data.wallets'));
         $this->assertNotEmpty($this->asRole('finance')->getJson('/api/v1/finance/cases/'.self::ID)->json('data.wallets'));
     }
+
+    public function test_after_final_approval_only_the_executive_director_can_release_the_reservation(): void
+    {
+        $keys = fn (string $role) => array_column($this->asRole($role)->getJson('/api/v1/finance/cases/'.self::ID)->json('data.actions'), 'key');
+        $this->toExecutiveApproved();
+        // Finance can no longer release (not listed, and the server refuses a direct call); nothing changes.
+        $this->assertNotContains('release', $keys('finance'));
+        $this->fin('release', ['reason' => 'تحرير'], 'finance')->assertForbidden();
+        $this->assertSame(['ACTIVE'], FundingReservation::query()->where('case_id', self::ID)->pluck('status')->unique()->values()->all());
+        // The Executive Director is offered it and can do it.
+        $this->assertContains('release', $keys('executive'));
+        $this->fin('release', ['reason' => 'تحرير بقرار المدير التنفيذي'], 'executive')->assertOk()->assertJsonPath('data.approval.reserved', false);
+    }
 }
