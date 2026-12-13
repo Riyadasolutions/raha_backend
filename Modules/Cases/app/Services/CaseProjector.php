@@ -48,9 +48,11 @@ class CaseProjector
      * Slim staff list row (paged lists, executive monitoring). Built from the case columns only: it never loads activities,
      * documents, comments or reviews, and masks the national id unless the user holds beneficiaries.viewSensitive.
      */
-    public function row(RahaCase $c, User $user): array
+    public function row(RahaCase $c, User $user, bool $withProviderFields = false): array
     {
-        $out = array_intersect_key($c->rowFront(), array_flip(self::ROW_KEYS));
+        // A provider's own request list also needs when it was assigned, the appointment and the invoice.
+        $keys = $withProviderFields ? [...self::ROW_KEYS, 'assignedAt', 'appointment', 'invoice'] : self::ROW_KEYS;
+        $out = array_intersect_key($c->rowFront(), array_flip($keys));
         if (! $this->perms->has($user, 'beneficiaries.viewSensitive')) {
             if (isset($out['nationalId'])) {
                 $out['nationalId'] = Text::mask((string) $out['nationalId']);

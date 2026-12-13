@@ -42,4 +42,13 @@ class ExecutiveMonitoringPagingTest extends TestCase
         $this->getJson('/api/v1/monitoring/executive?section=all&page=1')->assertForbidden();
         $this->asRole('executive')->getJson('/api/v1/monitoring/executive?section=nope')->assertStatus(422);
     }
+
+    /** RAHA-157: "all" without page parameters is the first page of at most 100 rows, never every request. */
+    public function test_all_without_page_parameters_is_capped_to_one_page(): void
+    {
+        $r = $this->asRole('executive')->getJson('/api/v1/monitoring/executive?section=all')->assertOk();
+        $this->assertSame(100, $r->json('meta.perPage'));
+        $this->assertLessThanOrEqual(100, count($r->json('data')));
+        $this->assertNull($this->getJson('/api/v1/monitoring/executive?section=counts')->json('meta'));
+    }
 }

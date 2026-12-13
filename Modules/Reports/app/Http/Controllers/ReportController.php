@@ -112,6 +112,11 @@ class ReportController extends Controller
             'provider' => ['nullable', 'string', 'max:32'], 'sort' => ['nullable', Rule::in(['updated', 'oldest'])],
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
         ], self::MESSAGES);
+        // Never the whole request set in one answer: without page/perPage (and not counts-only) it is the first page of the maximum size.
+        if (($d['section'] ?? 'all') !== MonitoringService::COUNTS_ONLY && ! isset($d['page']) && ! isset($d['perPage'])) {
+            $d['page'] = 1;
+            $d['perPage'] = 100;
+        }
         $r = $this->monitoring->executive($request->user(), $d['section'] ?? 'all', array_diff_key($d, ['section' => 1]));
 
         return response()->json(['data' => $r['rows'], 'counts' => $r['counts']] + (isset($r['meta']) ? ['meta' => $r['meta']] : []));

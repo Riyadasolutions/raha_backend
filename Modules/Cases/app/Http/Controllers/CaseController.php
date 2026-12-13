@@ -38,13 +38,18 @@ class CaseController extends Controller
     {
         $f = $request->validate([
             'group' => ['nullable', 'string'], 'q' => ['nullable', 'string', 'max:200'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
-            'includeArchived' => ['nullable', 'boolean'], 'service' => ['nullable', 'string', 'max:200'], 'excludeStatuses' => ['nullable', 'string', 'max:200'],
+            'includeArchived' => ['nullable', 'boolean'], 'service' => ['nullable', 'string', 'max:200'], 'providerId' => ['nullable', 'string', 'max:32'], 'excludeStatuses' => ['nullable', 'string', 'max:200'],
             'page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:'.CaseService::MAX_PER_PAGE],
         ], self::MESSAGES);
         $user = $request->user();
 
+        // Staff never get the whole request set in one answer: without page/perPage they get the first page of the maximum size.
+        if ($user->isStaff() && ! $request->has('page') && ! $request->has('perPage')) {
+            $f['page'] = 1;
+            $f['perPage'] = CaseService::MAX_PER_PAGE;
+        }
         // Paged mode (page or perPage given): slim rows + meta + counts, never the whole request set.
-        if ($request->has('page') || $request->has('perPage')) {
+        if ($request->has('page') || $request->has('perPage') || isset($f['page'])) {
             $r = $this->cases->page($user, $f, $this->projector);
 
             return response()->json(['data' => $r['rows'], 'meta' => $r['meta'], 'counts' => $r['counts']]);
@@ -142,6 +147,20 @@ class CaseController extends Controller
         $user = $request->user();
 
         return response()->json(['data' => $this->projector->forUser($this->cases->uploadInvoice($id, $user, (float) $d['amount']), $user)]);
+    }
+
+    /** Open requests per provider and per service name (counts only; no request data). */
+    public function activeCounts(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->cases->activeCounts($request->user())]);
+    }
+
+    /** Requests that can be assigned directly to a provider whose services are `services[]`. */
+    public function assignable(Request $request): JsonResponse
+    {
+        $f = $request->validate(['services' => ['required', 'array', 'max:200'], 'services.*' => ['string', 'max:200']], self::MESSAGES);
+
+        return response()->json(['data' => $this->cases->assignable($request->user(), $f['services'])]);
     }
 
     public function stageStatistics(Request $request, StageStatistics $stats): JsonResponse

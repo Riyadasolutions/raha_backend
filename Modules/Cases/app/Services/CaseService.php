@@ -43,6 +43,9 @@ class CaseService
         if (! empty($f['service'])) {
             $cases = $cases->filter(fn (RahaCase $c) => $c->service === $f['service']);
         }
+        if (! empty($f['providerId'])) {
+            $cases = $cases->filter(fn (RahaCase $c) => $c->provider_id === $f['providerId']);
+        }
         if (! empty($f['from'])) {
             $cases = $cases->filter(fn (RahaCase $c) => $c->created_at->toDateString() >= $f['from']);
         }
@@ -75,10 +78,41 @@ class CaseService
         $slice = $rows->slice(($page - 1) * $perPage, $perPage)->values();
 
         return [
-            'rows' => $slice->map(fn (RahaCase $c) => $user->isStaff() ? $projector->row($c, $user) : $projector->forUser($c, $user, true))->all(),
+            'rows' => $slice->map(fn (RahaCase $c) => $user->isStaff() ? $projector->row($c, $user, ! empty($f['providerId'])) : $projector->forUser($c, $user, true))->all(),
             'meta' => ['total' => $rows->count(), 'page' => $page, 'perPage' => $perPage, 'lastPage' => $lastPage],
             'counts' => $counts,
         ];
+    }
+
+    /**
+     * Open requests per provider and per service name (the counts shown on the providers and services lists), computed here so those
+     * pages never download the requests. "Open" means not archived and not rejected.
+     *
+     * @return array{providers: array<string, int>, services: array<string, int>}
+     */
+    public function activeCounts(User $user): array
+    {
+        $open = $this->access->visibleCasesWith($user, ['tasks'])->reject(fn (RahaCase $c) => in_array($c->status, ['archived', 'rejected'], true));
+
+        return [
+            'providers' => $open->filter(fn (RahaCase $c) => $c->provider_id)->countBy('provider_id')->all(),
+            'services' => $open->filter(fn (RahaCase $c) => $c->service)->countBy('service')->all(),
+        ];
+    }
+
+    /**
+     * Requests the care manager can assign directly to a provider (approved in principle, no finance or quotation flow) for the given
+     * service names: id, beneficiary and service only.
+     *
+     * @param  array<int, string>  $serviceNames
+     * @return array<int, array{id: string, beneficiary: string, service: string}>
+     */
+    public function assignable(User $user, array $serviceNames): array
+    {
+        return $this->access->visibleCasesWith($user, ['tasks'])
+            ->filter(fn (RahaCase $c) => $c->status === 'preliminary_approved' && ! $c->finance && ! $c->quotation_required && in_array($c->service, $serviceNames, true))
+            ->take(self::MAX_PER_PAGE)
+            ->map(fn (RahaCase $c) => ['id' => $c->id, 'beneficiary' => (string) $c->beneficiary, 'service' => (string) $c->service])->values()->all();
     }
 
     public function timeline(string $id, User $user): Collection

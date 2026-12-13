@@ -110,7 +110,7 @@ class AccessPrivacyTest extends CasesTestCase
         $this->postJson('/api/v1/cases/REQ-000123/task/claim')->assertForbidden();
         Role::whereKey('auditor')->update(['status' => 'inactive']);
         app(PermissionResolver::class)->flush();
-        $this->asRole('auditor')->getJson('/api/v1/cases')->assertExactJson(['data' => []]);
+        $this->asRole('auditor')->getJson('/api/v1/cases')->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.total', 0);
     }
 
     public function test_task_release_and_reassign_rules(): void

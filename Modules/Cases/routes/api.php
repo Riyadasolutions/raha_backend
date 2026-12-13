@@ -15,6 +15,8 @@ Route::middleware('raha.auth')->group(function () {
     Route::middleware('account:STAFF,PROVIDER')->group(function () {
         Route::get('cases', [CaseController::class, 'index']);
         Route::get('cases/stage-statistics', [CaseController::class, 'stageStatistics']);
+        Route::get('cases/active-counts', [CaseController::class, 'activeCounts']);
+        Route::get('cases/assignable', [CaseController::class, 'assignable']);
         Route::get('cases/{id}', [CaseController::class, 'show']);
         Route::get('cases/{id}/actions', [CaseController::class, 'actions']);
         Route::post('cases/{id}/actions/{key}', [CaseController::class, 'perform']);
