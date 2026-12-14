@@ -52,6 +52,16 @@ class ProviderCatalogTest extends TestCase
         }
     }
 
+    public function test_duplicate_license_or_registry_is_refused(): void
+    {
+        $this->asRole('manager')->postJson('/api/v1/providers', $this->payload())->assertCreated();
+        $this->postJson('/api/v1/providers', $this->payload(['license' => ' lic-9001 ', 'registry' => '2020202020']))->assertStatus(422)->assertJsonValidationErrors('license');
+        $this->postJson('/api/v1/providers', $this->payload(['license' => 'LIC-9002']))->assertStatus(422)->assertJsonValidationErrors('registry');
+        $id = $this->postJson('/api/v1/providers', $this->payload(['license' => 'LIC-9003', 'registry' => '3030303030']))->assertCreated()->json('data.id');
+        $this->putJson("/api/v1/providers/$id", $this->payload(['license' => 'LIC-9001', 'registry' => '3030303030']))->assertStatus(422)->assertJsonValidationErrors('license');
+        $this->putJson("/api/v1/providers/$id", $this->payload(['license' => 'LIC-9003', 'registry' => '3030303030']))->assertOk();
+    }
+
     public function test_manager_creates_and_updates_provider(): void
     {
         $res = $this->asRole('manager')->postJson('/api/v1/providers', $this->payload(['logo' => self::LOGO]))->assertCreated();

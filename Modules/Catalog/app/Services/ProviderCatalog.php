@@ -71,6 +71,7 @@ class ProviderCatalog
                 $attrs[$k] = (string) $attrs[$k];
             }
         }
+        $this->assertUniqueNumbers($attrs, $id);
         $links = null;
         if (array_key_exists('services', $data) && $data['services'] !== null) {
             $links = collect($data['services'])->mapWithKeys(fn ($s) => [(string) (is_array($s) ? ($s['serviceId'] ?? '') : $s) => is_array($s) ? ($s['addedAt'] ?? null) : null]);
@@ -180,6 +181,26 @@ class ProviderCatalog
         $stopped = Service::query()->whereIn('id', array_diff(array_map('strval', $ids), $have))->where('status', '!=', 'active')->pluck('name')->all();
         if ($stopped) {
             throw new DomainRuleException('لا يمكن إضافة خدمة موقوفة: '.implode('، ', $stopped).'.');
+        }
+    }
+
+    /** License and registry numbers identify one provider: a second provider cannot reuse them (case/space-insensitive; an empty registry is not compared). */
+    private function assertUniqueNumbers(array $attrs, ?string $id): void
+    {
+        $errors = [];
+        $own = $id ? Provider::query()->find($id) : null;
+        foreach (['license' => 'رقم الترخيص مستخدم لمقدم خدمة آخر.', 'registry' => 'رقم السجل مستخدم لمقدم خدمة آخر.'] as $col => $msg) {
+            $v = mb_strtolower(trim((string) ($attrs[$col] ?? '')));
+            if ($v === '' || ($own && mb_strtolower(trim((string) $own->{$col})) === $v)) {
+                continue; // unchanged on an existing provider: old duplicates stay editable
+            }
+            $dup = Provider::query()->when($id, fn ($q) => $q->where('id', '!=', $id))->whereRaw("LOWER(TRIM($col)) = ?", [$v])->exists();
+            if ($dup) {
+                $errors[$col] = [$msg];
+            }
+        }
+        if ($errors) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
         }
     }
 
