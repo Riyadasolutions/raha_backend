@@ -57,7 +57,7 @@ class ServiceController extends Controller
 
     public function toggle(Request $request, string $id): JsonResponse
     {
-        return response()->json(['data' => $this->catalog->toggle($id, $request->user())->toFront()]);
+        return response()->json(['data' => $this->catalog->toggle($id, $request->user(), $request->validate(['status' => ['sometimes', 'in:active,inactive']], ['status.in' => 'حالة الخدمة غير صحيحة.'])['status'] ?? null)->toFront()]);
     }
 
     /** Field shape validation; business rules (delivery, duplicates, extra docs) live in ServiceCatalog::save. */

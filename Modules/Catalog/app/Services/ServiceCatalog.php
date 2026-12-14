@@ -73,6 +73,10 @@ class ServiceCatalog
                 $attrs[$col] = $data[$key];
             }
         }
+        // One medical-report setting decides (RAHA-164): the request requirements one, which the beneficiary form follows.
+        if (isset($attrs['requirements']) && is_array($attrs['requirements']) && array_key_exists('medicalReport', $attrs['requirements'])) {
+            $attrs['requires_medical_report'] = (bool) $attrs['requirements']['medicalReport'];
+        }
         if (isset($attrs['default_visit_count'])) {
             $attrs['default_visit_count'] = (int) $attrs['default_visit_count'];
         }
@@ -102,15 +106,18 @@ class ServiceCatalog
         });
     }
 
-    public function toggle(string $id, User $user): Service
+    public function toggle(string $id, User $user, ?string $want = null): Service
     {
         if (! $this->permissions->has($user, 'services.manage')) {
             throw DomainRuleException::forbidden(self::MANAGE_DENIED);
         }
 
-        return DB::transaction(function () use ($id, $user) {
+        return DB::transaction(function () use ($id, $user, $want) {
             $service = Service::query()->lockForUpdate()->find($id) ?? throw DomainRuleException::notFound('الخدمة غير موجودة.');
-            $status = $service->status === 'active' ? 'inactive' : 'active';
+            $status = in_array($want, ['active', 'inactive'], true) ? $want : ($service->status === 'active' ? 'inactive' : 'active');
+            if ($status === $service->status) {
+                return $service;
+            }
             $service->update(['status' => $status]);
             Activity::emit($status === 'active' ? 'تم تفعيل خدمة' : 'تم إيقاف خدمة', 'خدمة', $id, $user);
 

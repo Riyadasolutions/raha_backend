@@ -75,6 +75,7 @@ class ProviderCatalog
         if (array_key_exists('services', $data) && $data['services'] !== null) {
             $links = collect($data['services'])->mapWithKeys(fn ($s) => [(string) (is_array($s) ? ($s['serviceId'] ?? '') : $s) => is_array($s) ? ($s['addedAt'] ?? null) : null]);
             $this->assertServicesExist($links->keys()->all());
+            $this->assertNewServicesActive($links->keys()->all(), $id);
         }
 
         return DB::transaction(function () use ($attrs, $links, $id, $user) {
@@ -104,6 +105,7 @@ class ProviderCatalog
     {
         $this->requireManage($user);
         $this->assertServicesExist([$serviceId]);
+        $this->assertNewServicesActive([$serviceId], $id);
 
         return $this->update($id, $user, 'تمت إضافة خدمة لمزود', function (Provider $p) use ($serviceId) {
             if (! $p->services()->where('services.id', $serviceId)->exists()) {
@@ -168,6 +170,16 @@ class ProviderCatalog
     {
         if (! $user->isStaff() || ! $this->permissions->has($user, 'providers.manage')) {
             throw DomainRuleException::forbidden();
+        }
+    }
+
+    /** A stopped service cannot be newly offered by a provider (services the provider already has stay as they are). */
+    private function assertNewServicesActive(array $ids, ?string $providerId): void
+    {
+        $have = $providerId ? DB::table('provider_service')->where('provider_id', $providerId)->pluck('service_id')->all() : [];
+        $stopped = Service::query()->whereIn('id', array_diff(array_map('strval', $ids), $have))->where('status', '!=', 'active')->pluck('name')->all();
+        if ($stopped) {
+            throw new DomainRuleException('لا يمكن إضافة خدمة موقوفة: '.implode('، ', $stopped).'.');
         }
     }
 

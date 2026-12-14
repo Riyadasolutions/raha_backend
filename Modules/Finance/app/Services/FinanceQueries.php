@@ -39,7 +39,7 @@ class FinanceQueries
     /** @return Collection<int, RahaCase> */
     public function visibleCases(User $u): Collection
     {
-        return $this->access->visibleCases($u);
+        return $this->access->financeCases($u);
     }
 
     private function caseIds(User $u): array
@@ -119,7 +119,7 @@ class FinanceQueries
     {
         if (! $c) {
             $this->requireAny($u, ['finance.funding.review', 'finance.dashboard.view', 'executive.approvals.view', 'authorization.view']);
-            $c = $this->access->findAccessible($caseId, $u);
+            $c = $this->access->findForFinance($caseId, $u);
         }
         $c->unsetRelation('tasks');
         $a = FinanceService::approvalFor($c->id);
@@ -190,27 +190,56 @@ class FinanceQueries
         ])->values()->all();
     }
 
-    public function reservations(User $u): array
+    /** Optional server paging for the finance lists: page/perPage (max 100) and a created-date range. Without `page` the full list is returned as before. */
+    private function paged(\Illuminate\Database\Eloquent\Builder $q, ?array $page, string $dateCol, callable $present): array
+    {
+        if ($page && ($page['from'] ?? null)) {
+            $q->where($dateCol, '>=', $page['from'].' 00:00:00');
+        }
+        if ($page && ($page['to'] ?? null)) {
+            $q->where($dateCol, '<=', $page['to'].' 23:59:59');
+        }
+        if (! $page || ! isset($page['page'])) {
+            return ['data' => $present($q->get())];
+        }
+        $per = max(1, min(100, (int) ($page['perPage'] ?? 50)));
+        $total = (clone $q)->count();
+        $last = max(1, (int) ceil($total / $per));
+        $p = min(max(1, (int) $page['page']), $last);
+
+        return ['data' => $present($q->forPage($p, $per)->get()), 'meta' => ['total' => $total, 'page' => $p, 'perPage' => $per, 'lastPage' => $last]];
+    }
+
+    public function reservations(User $u, ?array $page = null): array
     {
         $this->requireAny($u, ['finance.ledger.view', 'finance.commitments.view', 'finance.funding.review']);
 
-        return $this->presentReservations(FundingReservation::query()->whereIn('case_id', $this->caseIds($u))->orderByDesc('created_at')->get());
+        return $this->paged(FundingReservation::query()->whereIn('case_id', $this->caseIds($u))->orderByDesc('created_at')->orderByDesc('id'), $page, 'created_at', fn ($rows) => $this->presentReservations($rows));
     }
 
-    public function commitments(User $u): array
+    public function commitments(User $u, ?array $page = null): array
     {
         $this->requireAny($u, ['finance.commitments.view']);
 
-        return $this->presentReservations(FundingReservation::query()->whereIn('case_id', $this->caseIds($u))->whereIn('status', ['CONVERTED', 'REVERSED'])->orderByDesc('created_at')->get());
+        return $this->paged(FundingReservation::query()->whereIn('case_id', $this->caseIds($u))->whereIn('status', ['CONVERTED', 'REVERSED'])->orderByDesc('created_at')->orderByDesc('id'), $page, 'created_at', fn ($rows) => $this->presentReservations($rows));
     }
 
-    public function events(User $u, ?string $caseId): array
+    public function events(User $u, ?string $caseId, ?array $page = null): array
     {
         $this->requireAny($u, ['finance.ledger.view']);
         $ids = $this->caseIds($u);
         $q = FinanceEvent::query()->whereIn('case_id', $caseId ? array_intersect($ids, [$caseId]) : $ids)->orderByDesc('at')->orderByDesc('id');
 
-        return $q->get()->map->toFront()->values()->all();
+        return $this->paged($q, $page, 'at', fn ($rows) => $rows->map->toFront()->values()->all());
+    }
+
+    /** Ledger entries of every wallet in one query (the finance reports no longer ask once per wallet). */
+    public function ledgerAll(User $u, ?array $page = null): array
+    {
+        $this->requireAny($u, ['finance.ledger.view']);
+        $this->requireAny($u, ['finance.wallets.view']);
+
+        return $this->paged(LedgerEntry::query()->orderByDesc('created_at')->orderByDesc('id'), $page, 'created_at', fn ($rows) => $rows->map(fn (LedgerEntry $e) => $e->toFront() + ['typeLabel' => raha("finance.ledgerTypeLabels.{$e->type}", $e->type === 'RESERVATION_CANCELLED' ? 'إلغاء حجز (ملغي)' : $e->type)])->values()->all());
     }
 
     public function walletBalancesReport(User $u): array

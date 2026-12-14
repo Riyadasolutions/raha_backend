@@ -71,6 +71,19 @@ class ServiceCatalogTest extends TestCase
         $this->assertSame(12, Service::count());
     }
 
+    public function test_one_medical_report_setting_decides(): void
+    {
+        $req = ['medicalReport' => false, 'prescription' => false, 'needDescription' => false, 'reportMaxAgeDays' => 7, 'extraDocs' => []];
+        $id = $this->asRole('manager')->postJson('/api/v1/services', $this->payload(['requiresMedicalReport' => true, 'requirements' => $req]))->assertCreated()->assertJsonPath('data.requiresMedicalReport', false)->json('data.id');
+        $this->putJson("/api/v1/services/$id", $this->payload(['requiresMedicalReport' => false, 'requirements' => ['medicalReport' => true] + $req]))->assertOk()->assertJsonPath('data.requiresMedicalReport', true);
+    }
+
+    public function test_default_visit_count_is_capped_at_1000(): void
+    {
+        $this->asRole('manager')->postJson('/api/v1/services', $this->payload(['defaultVisitCount' => 1001]))->assertStatus(422);
+        $this->postJson('/api/v1/services', $this->payload(['defaultVisitCount' => 1000]))->assertCreated();
+    }
+
     public function test_auditor_cannot_manage_services(): void
     {
         $this->asRole('auditor');

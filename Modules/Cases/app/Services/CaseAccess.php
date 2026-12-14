@@ -120,6 +120,36 @@ class CaseAccess
         return $q->orderByDesc('created_at')->get()->filter(fn (RahaCase $c) => $this->canAccessCase($c, $user))->values();
     }
 
+    /** Staff who manage the wallets must see every request that holds money, at any stage, so their lists match the wallet balances. */
+    public function seesAllFinance(User $user): bool
+    {
+        return $user->isStaff() && $this->perms->has($user, 'cases.view') && $this->perms->hasAny($user, ['finance.wallets.view', 'finance.ledger.view']);
+    }
+
+    /** visibleCases() plus, for wallet managers, every request with a finance record whatever its stage. */
+    public function financeCases(User $user): Collection
+    {
+        $visible = $this->visibleCasesWith($user, ['tasks']);
+        if (! $this->seesAllFinance($user)) {
+            return $visible;
+        }
+        $have = $visible->pluck('id')->all();
+        $extra = RahaCase::query()->with('tasks')->whereNotNull('finance')->whereNotIn('id', $have)->get();
+
+        return $visible->concat($extra)->values();
+    }
+
+    /** findAccessible() that also opens a request with a finance record for wallet managers. */
+    public function findForFinance(string $id, User $user): RahaCase
+    {
+        $c = RahaCase::query()->with('tasks')->find($id);
+        if ($c && $c->finance && $this->seesAllFinance($user)) {
+            return $c;
+        }
+
+        return $this->findAccessible($id, $user);
+    }
+
     /** @throws DomainRuleException 404 when missing or not visible to the user */
     public function findAccessible(string $id, User $user): RahaCase
     {

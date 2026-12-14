@@ -14,6 +14,7 @@ Route::middleware(['raha.auth', 'account:STAFF'])->group(function () {
     Route::get('finance/reservations', [FinanceController::class, 'reservations']);
     Route::get('finance/commitments', [FinanceController::class, 'commitments']);
     Route::get('finance/events', [FinanceController::class, 'events']);
+    Route::get('finance/ledger', [FinanceController::class, 'ledger']);
     Route::get('finance/reports/wallet-balances', [FinanceController::class, 'walletBalances']);
 
     Route::get('finance/cases/{caseId}', [FinanceController::class, 'show']);

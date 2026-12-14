@@ -50,10 +50,24 @@ class AuthorizationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->requireView($request);
-        $ids = $this->access->visibleCases($request->user())->pluck('id');
-        $rows = ServiceAuthorization::query()->whereIn('case_id', $ids)->orderByDesc('created_at')->get();
+        $ids = $this->access->financeCases($request->user())->pluck('id');
+        $q = ServiceAuthorization::query()->whereIn('case_id', $ids)->orderByDesc('created_at')->orderByDesc('id');
+        $d = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:100'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']], self::MESSAGES);
+        if (! empty($d['from'])) {
+            $q->where('created_at', '>=', $d['from'].' 00:00:00');
+        }
+        if (! empty($d['to'])) {
+            $q->where('created_at', '<=', $d['to'].' 23:59:59');
+        }
+        if (empty($d['page'])) {
+            return response()->json(['data' => $q->get()->map(fn ($l) => $this->present($l))->values()]);
+        }
+        $per = (int) ($d['perPage'] ?? 50);
+        $total = (clone $q)->count();
+        $last = max(1, (int) ceil($total / $per));
+        $page = min((int) $d['page'], $last);
 
-        return response()->json(['data' => $rows->map(fn ($l) => $this->present($l))->values()]);
+        return response()->json(['data' => $q->forPage($page, $per)->get()->map(fn ($l) => $this->present($l))->values(), 'meta' => ['total' => $total, 'page' => $page, 'perPage' => $per, 'lastPage' => $last]]);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -61,7 +75,7 @@ class AuthorizationController extends Controller
         $this->requireView($request);
         $l = ServiceAuthorization::query()->find($id);
         $c = $l ? RahaCase::query()->find($l->case_id) : null;
-        if (! $l || ! $c || ! $this->access->canAccessCase($c, $request->user())) {
+        if (! $l || ! $c || ! ($this->access->canAccessCase($c, $request->user()) || ($c->finance && $this->access->seesAllFinance($request->user())))) {
             throw DomainRuleException::notFound('السجل غير موجود.');
         }
         $numbers = ServiceAuthorization::query()->whereIn('id', array_filter([$l->replaces_id, $l->replaced_by_id]))->pluck('authorization_number', 'id');

@@ -155,19 +155,32 @@ class FinanceController extends Controller
 
     public function reservations(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->queries->reservations($request->user())]);
+        return response()->json($this->queries->reservations($request->user(), $this->paging($request)));
     }
 
     public function commitments(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->queries->commitments($request->user())]);
+        return response()->json($this->queries->commitments($request->user(), $this->paging($request)));
     }
 
     public function events(Request $request): JsonResponse
     {
         $d = $request->validate(['caseId' => ['nullable', 'string', 'max:32']], self::MESSAGES);
 
-        return response()->json(['data' => $this->queries->events($request->user(), $d['caseId'] ?? null)]);
+        return response()->json($this->queries->events($request->user(), $d['caseId'] ?? null, $this->paging($request)));
+    }
+
+    public function ledger(Request $request): JsonResponse
+    {
+        return response()->json($this->queries->ledgerAll($request->user(), $this->paging($request)));
+    }
+
+    /** page / perPage (1..100) / from / to; null when the caller did not ask for paging. */
+    private function paging(Request $request): ?array
+    {
+        $d = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:100'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']], self::MESSAGES);
+
+        return array_filter($d, fn ($v) => $v !== null) ?: null;
     }
 
     public function walletBalances(Request $request): JsonResponse

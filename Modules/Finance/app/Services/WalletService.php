@@ -47,6 +47,7 @@ class WalletService
         if ($name === '') {
             throw new DomainRuleException('اسم المحفظة مطلوب.');
         }
+        self::assertServicesActive((array) ($i['eligibleServiceIds'] ?? []), []);
         $opening = self::int($i['openingHalalas'] ?? 0);
         if ($opening === null || $opening < 0) {
             throw new DomainRuleException('الرصيد الافتتاحي غير صالح.');
@@ -67,6 +68,15 @@ class WalletService
         });
     }
 
+    /** A stopped service cannot be newly made eligible for a wallet (services the wallet already has stay as they are). */
+    private static function assertServicesActive(array $ids, array $already): void
+    {
+        $stopped = \Modules\Catalog\Models\Service::query()->whereIn('id', array_diff(array_map('strval', $ids), $already))->where('status', '!=', 'active')->pluck('name')->all();
+        if ($stopped) {
+            throw new DomainRuleException('لا يمكن اختيار خدمة موقوفة: '.implode('، ', $stopped).'.');
+        }
+    }
+
     public function update(string $id, array $patch, User $user): Wallet
     {
         $u = $this->need($user);
@@ -75,6 +85,7 @@ class WalletService
         if ($name === '') {
             throw new DomainRuleException('اسم المحفظة مطلوب.');
         }
+        self::assertServicesActive((array) ($patch['eligibleServiceIds'] ?? []), (array) ($w->eligible_service_ids ?? []));
         $w->forceFill([
             'name_ar' => $name, 'name_en' => trim((string) ($patch['nameEn'] ?? '')) ?: null, 'description' => trim((string) ($patch['description'] ?? '')),
             'category' => trim((string) ($patch['category'] ?? '')) ?: 'عام', 'eligible_service_ids' => array_values((array) ($patch['eligibleServiceIds'] ?? [])),

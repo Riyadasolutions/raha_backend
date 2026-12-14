@@ -57,7 +57,11 @@ class ServiceDelivery
             return 'عدد الزيارات الافتراضي يخص الخدمات متعددة الزيارات فقط.';
         }
 
-        return self::isPositiveInt($count) ? null : 'عدد الزيارات الافتراضي يجب أن يكون عددًا صحيحًا موجبًا.';
+        if (! self::isPositiveInt($count)) {
+            return 'عدد الزيارات الافتراضي يجب أن يكون عددًا صحيحًا موجبًا.';
+        }
+
+        return $count > 1000 ? 'عدد الزيارات الافتراضي لا يزيد عن ١٠٠٠ زيارة.' : null;
     }
 
     /** Drops obsolete recurring settings when a service is (or becomes) one-time. Works on a snake_case attribute array. */
