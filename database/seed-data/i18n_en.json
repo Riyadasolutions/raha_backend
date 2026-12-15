@@ -5184,5 +5184,11 @@
   "— يرجى استبداله بمستند جديد.": "— please replace it with a new document.",
   "← بعد:": "← After:",
   "→ العودة لمركز المساعدة": "→ Back to Help Center",
-  "→ العودة لمساعدة الصفحة": "→ Back to page help"
+  "→ العودة لمساعدة الصفحة": "→ Back to page help",
+  "هذا المستفيد ليس لديه حساب في البوابة.": "This beneficiary has no portal account.",
+  "تم تعيين كلمة مرور مؤقتة. سيُطلب من المستفيد تغييرها عند الدخول.": "A temporary password was set. The beneficiary will be asked to change it at sign-in.",
+  "أدخل كلمة المرور المؤقتة.": "Enter the temporary password.",
+  "البريد الإلكتروني مطلوب لاستعادة كلمة المرور.": "The email address is required to recover the password.",
+  "تعيين كلمة مرور مؤقتة بواسطة الموظف": "Temporary password set by staff",
+  "كلمة مرور مؤقتة من الموظف": "Temporary password set by staff"
 }

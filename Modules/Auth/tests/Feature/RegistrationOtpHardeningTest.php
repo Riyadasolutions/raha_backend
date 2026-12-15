@@ -26,7 +26,7 @@ class RegistrationOtpHardeningTest extends TestCase
 
     private function register(array $extra = [])
     {
-        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'اختبار', 'familyName' => 'رمز', 'idType' => 'هوية وطنية', 'idNumber' => self::NID, 'password' => self::PASSWORD] + $extra);
+        return $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'اختبار', 'familyName' => 'رمز', 'idType' => 'هوية وطنية', 'idNumber' => self::NID, 'password' => self::PASSWORD] + $extra);
     }
 
     private function issue(): string

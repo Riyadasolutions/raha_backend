@@ -13,7 +13,7 @@ class RegistrationOwnershipTest extends TestCase
 
     private function payload(Beneficiary $b, array $extra = []): array
     {
-        return ['firstName' => 'س', 'familyName' => 'ع', 'idType' => 'هوية وطنية', 'idNumber' => $b->national_id, 'password' => self::PW] + $extra;
+        return ['email' => 'family@example.com', 'firstName' => 'س', 'familyName' => 'ع', 'idType' => 'هوية وطنية', 'idNumber' => $b->national_id, 'password' => self::PW] + $extra;
     }
 
     private function victim(): Beneficiary
@@ -53,7 +53,7 @@ class RegistrationOwnershipTest extends TestCase
 
     public function test_a_brand_new_national_id_still_registers_directly(): void
     {
-        $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'جديد', 'familyName' => 'مستفيد', 'idType' => 'هوية وطنية', 'idNumber' => '1999888777', 'password' => self::PW])
+        $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'جديد', 'familyName' => 'مستفيد', 'idType' => 'هوية وطنية', 'idNumber' => '1999888777', 'password' => self::PW])
             ->assertStatus(201)->assertJsonPath('me.accountType', 'BENEFICIARY');
     }
 

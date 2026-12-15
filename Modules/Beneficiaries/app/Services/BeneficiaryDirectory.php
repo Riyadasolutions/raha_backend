@@ -183,6 +183,21 @@ class BeneficiaryDirectory
         });
     }
 
+    /** Fallback recovery: staff set a temporary portal password (same policy as the beneficiary's own), sessions end, change forced at next sign-in. */
+    public function setPortalPassword(string $id, string $password, User $actor): void
+    {
+        $this->permissions->require($actor, 'beneficiaries.edit');
+        $this->find($id, $actor);
+        $account = User::query()->where('account_type', 'BENEFICIARY')->where('beneficiary_id', $id)->first();
+        if (! $account) {
+            throw new DomainRuleException('هذا المستفيد ليس لديه حساب في البوابة.');
+        }
+        app(\Modules\Auth\Services\AuthService::class)->setPassword($account, $password);
+        $account->forceFill(['must_change_password' => true])->save();
+        \App\Support\Security\Sessions::endAllFor($account, null, 'تعيين كلمة مرور مؤقتة بواسطة الموظف');
+        \App\Support\Security\SecurityLog::log('PASSWORD_CHANGED', $account, actor: $actor, target: $account->name, details: ['note' => 'كلمة مرور مؤقتة من الموظف']);
+    }
+
     /** Front beneficiaryService.update. $changes uses BeneficiaryRecord keys (only the sent ones). */
     public function update(string $id, array $changes, User $user): Beneficiary
     {

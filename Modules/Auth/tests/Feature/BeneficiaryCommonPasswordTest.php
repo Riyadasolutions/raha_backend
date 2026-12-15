@@ -12,7 +12,7 @@ class BeneficiaryCommonPasswordTest extends TestCase
 
     private function register(string $password, string $id = '1000000008')
     {
-        return $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'تجربة', 'familyName' => 'كلمة', 'idType' => 'هوية وطنية', 'idNumber' => $id, 'password' => $password]);
+        return $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'تجربة', 'familyName' => 'كلمة', 'idType' => 'هوية وطنية', 'idNumber' => $id, 'password' => $password]);
     }
 
     public function test_common_and_guessable_passwords_are_refused_and_no_account_is_created(): void

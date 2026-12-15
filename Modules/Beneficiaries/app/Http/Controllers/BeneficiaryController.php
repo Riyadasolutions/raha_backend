@@ -33,11 +33,11 @@ class BeneficiaryController extends Controller
             'firstName' => ['required', 'string', 'max:60'], 'fatherName' => ['required', 'string', 'max:60'], 'grandName' => ['nullable', 'string', 'max:60'],
             'familyName' => ['required', 'string', 'max:60'], 'nationalId' => ['required', 'regex:/^[12]\d{9}$/'], 'idType' => ['nullable', 'string', 'max:30'],
             'birthDate' => ['nullable', 'date_format:Y-m-d', 'before:today'], 'gender' => ['nullable', 'in:ذكر,أنثى'],
-            'mobile' => ['required', 'regex:/^05\d{8}$/'], 'email' => ['nullable', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
+            'mobile' => ['required', 'regex:/^05\d{8}$/'], 'email' => ['required', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
             'city' => ['required', 'string', 'max:60'], 'district' => ['nullable', 'string', 'max:60'], 'address' => ['nullable', 'string', 'max:200'],
         ], [
             'required' => 'حقل مطلوب.', 'nationalId.required' => 'رقم هوية من ١٠ أرقام يبدأ بـ 1 أو 2.', 'nationalId.regex' => 'رقم هوية من ١٠ أرقام يبدأ بـ 1 أو 2.',
-            'mobile.required' => 'رقم جوال صحيح يبدأ بـ 05.', 'mobile.regex' => 'رقم جوال صحيح يبدأ بـ 05.', 'email.regex' => 'بريد إلكتروني غير صحيح.',
+            'mobile.required' => 'رقم جوال صحيح يبدأ بـ 05.', 'mobile.regex' => 'رقم جوال صحيح يبدأ بـ 05.', 'email.required' => 'البريد الإلكتروني مطلوب لاستعادة كلمة المرور.', 'email.regex' => 'بريد إلكتروني غير صحيح.',
             'birthDate.date_format' => 'تاريخ الميلاد غير صحيح.', 'birthDate.before' => 'تاريخ الميلاد غير صحيح.', 'gender.in' => 'الجنس غير صحيح.',
         ]);
         $user = $request->user();
@@ -53,17 +53,26 @@ class BeneficiaryController extends Controller
         return response()->json(['data' => $this->directory->record($this->directory->find($id, $user), $user)]);
     }
 
+    /** Fallback when the recovery email never arrives: staff set a temporary password; the beneficiary must change it at next sign-in. */
+    public function setPassword(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string', 'max:200']], ['required' => 'أدخل كلمة المرور المؤقتة.']);
+        $this->directory->setPortalPassword($id, $data['password'], $request->user());
+
+        return response()->json(['message' => 'تم تعيين كلمة مرور مؤقتة. سيُطلب من المستفيد تغييرها عند الدخول.']);
+    }
+
     public function update(Request $request, string $id): JsonResponse
     {
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:200'], 'mobile' => ['sometimes', 'nullable', 'regex:/^05\d{8}$/'],
-            'email' => ['sometimes', 'nullable', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
+            'email' => ['sometimes', 'required', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
             'city' => ['sometimes', 'nullable', 'string', 'max:60'], 'district' => ['sometimes', 'nullable', 'string', 'max:60'],
             'address' => ['sometimes', 'nullable', 'string', 'max:200'], 'nationalId' => ['sometimes', 'required', 'regex:/^[12]\d{9}$/'],
             'birthDate' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'], 'gender' => ['sometimes', 'nullable', 'in:ذكر,أنثى'],
             'status' => ['sometimes', 'required', 'in:active,inactive,suspended'],
         ], [
-            'name.required' => 'يرجى إدخال الاسم', 'mobile.regex' => 'رقم الجوال يجب أن يبدأ بـ 05 ويتكون من ١٠ أرقام', 'email.regex' => 'صيغة البريد غير صحيحة',
+            'name.required' => 'يرجى إدخال الاسم', 'mobile.regex' => 'رقم الجوال يجب أن يبدأ بـ 05 ويتكون من ١٠ أرقام', 'email.required' => 'البريد الإلكتروني مطلوب لاستعادة كلمة المرور.', 'email.regex' => 'صيغة البريد غير صحيحة',
             'nationalId.required' => 'رقم الهوية يجب أن يتكون من ١٠ أرقام ويبدأ بـ 1 أو 2', 'nationalId.regex' => 'رقم الهوية يجب أن يتكون من ١٠ أرقام ويبدأ بـ 1 أو 2',
             'birthDate.date_format' => 'تاريخ الميلاد غير صحيح.', 'birthDate.before' => 'تاريخ الميلاد غير صحيح.', 'gender.in' => 'الجنس غير صحيح.', 'status.in' => 'حالة المستفيد غير صحيحة.',
         ]);

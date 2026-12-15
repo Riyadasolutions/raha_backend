@@ -11,6 +11,7 @@ Route::middleware(['raha.auth', 'account:STAFF'])->group(function () {
     Route::post('beneficiaries', [BeneficiaryController::class, 'store']);
     Route::get('beneficiaries/{id}', [BeneficiaryController::class, 'show']);
     Route::put('beneficiaries/{id}', [BeneficiaryController::class, 'update']);
+    Route::post('beneficiaries/{id}/password', [BeneficiaryController::class, 'setPassword']);
     Route::get('beneficiaries/{id}/requests', [BeneficiaryController::class, 'requests']);
     Route::get('beneficiaries/{id}/documents', [BeneficiaryController::class, 'documents']);
     Route::get('beneficiaries/{id}/financials', [BeneficiaryController::class, 'financials']);

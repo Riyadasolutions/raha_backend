@@ -143,7 +143,7 @@ class AuthService
                         'national_id' => $idNumber, 'id_type' => $input['idType'],
                     ])->refresh();
                 }
-                $beneficiary->update(['has_portal_account' => true]);
+                $beneficiary->update(['has_portal_account' => true, 'email' => trim((string) $input['email'])]);
 
                 return self::createBeneficiaryUser($beneficiary, $input['password']);
             });
@@ -248,6 +248,8 @@ class AuthService
 
         return [
             'user' => $base,
+            // Beneficiaries recover by email: the portal asks for one while the file has none.
+            'needsEmail' => $user->isBeneficiary() && trim((string) Beneficiary::query()->whereKey($user->beneficiary_id)->value('email')) === '',
             'accountType' => $user->account_type->value,
             'permissions' => (object) $this->permissions->effective($user),
             'accountState' => SecurityPolicy::accountState($user),

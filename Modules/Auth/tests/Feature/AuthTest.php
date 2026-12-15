@@ -66,12 +66,12 @@ class AuthTest extends TestCase
     public function test_beneficiary_login_register_and_profile(): void
     {
         $this->postJson('/api/v1/auth/beneficiary/login', ['nationalId' => '1087654321', 'password' => 'demo1234'])->assertOk()->assertJsonPath('me.user.beneficiaryId', 'BEN-0001');
-        $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1234', 'password' => 'Strong#2026'])
+        $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1234', 'password' => 'Strong#2026'])
             ->assertStatus(422)->assertJsonPath('message', 'رقم الهوية الوطنية ١٠ أرقام ويبدأ بـ 1');
-        $res = $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])->assertCreated();
+        $res = $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'سلمى', 'familyName' => 'العمر', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])->assertCreated();
         $benId = $res->json('me.user.beneficiaryId');
         $this->assertMatchesRegularExpression('/^BEN-\d{4}$/', $benId);
-        $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'x', 'familyName' => 'y', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])
+        $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'x', 'familyName' => 'y', 'idType' => 'هوية وطنية', 'idNumber' => '1122334459', 'password' => 'Strong#2026'])
             ->assertStatus(422)->assertJsonPath('message', 'يوجد حساب مسجل بهذا الرقم.');
         $this->withToken($res->json('token'))->putJson('/api/v1/me/profile', ['firstName' => 'سلمى', 'fatherName' => 'محمد', 'familyName' => 'العمر', 'mobile' => '0551112223'])
             ->assertOk()->assertJsonPath('data.nationalId', '1122334459')->assertJsonPath('user.name', 'سلمى محمد');

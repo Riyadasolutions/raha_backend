@@ -11,11 +11,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Modules\Beneficiaries\Models\Beneficiary;
 
 /**
  * Real password recovery (the mock only showed screens):
  *  - staff/provider: emailed reset token (password_reset_tokens, 60 min);
- *  - beneficiary: 6-digit OTP to the registered mobile (otp_codes, SMS through the log channel until a gateway exists).
+ *  - beneficiary: 6-digit code emailed to the address on the beneficiary file (otp_codes). There is no SMS service yet; a family
+ *    may share one address, so the lookup is always by national ID, never by email.
  * Responses are always neutral so they never reveal whether an account exists.
  * In dev (config raha.dev_accounts) the token / code is echoed back as `debug` for testing.
  */
@@ -60,7 +62,8 @@ class PasswordRecoveryService
         if (! $user) {
             return ['message' => self::NEUTRAL];
         }
-        if (\App\Support\Security\DevMode::sendLimitReached($user->id, 'password_reset')) {
+        $email = trim((string) Beneficiary::query()->whereKey($user->beneficiary_id)->value('email'));
+        if ($email === '' || \App\Support\Security\DevMode::sendLimitReached($user->id, 'password_reset')) {
             return ['message' => self::NEUTRAL]; // neutral on purpose: no code is sent and the limit is not revealed
         }
         $code = (string) random_int(100000, 999999);
@@ -69,7 +72,9 @@ class PasswordRecoveryService
             'user_id' => $user->id, 'purpose' => 'password_reset', 'code_hash' => Hash::make($code), 'attempts' => 0,
             'expires_at' => now()->addMinutes((int) config('raha.otp.ttl_minutes')), 'created_at' => now(), 'updated_at' => now(),
         ]);
-        \App\Support\Security\DevMode::sms((string) $user->mobile, 'رمز استعادة كلمة المرور في راحة', $code);
+        $ttl = (int) config('raha.otp.ttl_minutes');
+        Mail::raw("رمز استعادة كلمة المرور لحساب راحة: {$code}
+صالح لمدة {$ttl} دقيقة. لا تشاركه مع أحد.", fn ($m) => $m->to($email)->subject('رمز استعادة كلمة المرور — راحة'));
 
         return ['message' => self::NEUTRAL] + (config('raha.dev_accounts') ? ['debug' => $code] : []);
     }

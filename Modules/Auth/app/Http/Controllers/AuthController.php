@@ -53,9 +53,11 @@ class AuthController extends Controller
             'firstName' => ['required', 'string', 'max:60', 'regex:'.self::NAME_PATTERN], 'familyName' => ['required', 'string', 'max:60', 'regex:'.self::NAME_PATTERN],
             'idType' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($types))], 'idNumber' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', 'max:200'],
+            // Recovery goes by email (no SMS service), so it is required; a family may share one address.
+            'email' => ['required', 'string', 'max:120', 'regex:/^\S+@\S+\.\S+$/'],
             // Ownership proof, only needed when the national id already belongs to a record held by the association.
             'mobile' => ['nullable', 'string', 'max:20'], 'code' => ['nullable', 'string', 'max:10'],
-        ], ['required' => 'أكمل الحقول المطلوبة.', 'idType.in' => 'نوع الهوية غير صحيح.', 'firstName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.', 'familyName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.']);
+        ], ['required' => 'أكمل الحقول المطلوبة.', 'idType.in' => 'نوع الهوية غير صحيح.', 'firstName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.', 'familyName.regex' => 'الاسم يقبل حروفًا ومسافات فقط.', 'email.required' => 'أدخل بريدًا إلكترونيًا صحيحًا.', 'email.regex' => 'أدخل بريدًا إلكترونيًا صحيحًا.']);
         $rule = $types[$data['idType']];
         if (! preg_match('/'.$rule['pattern'].'/', mb_strtoupper(trim($data['idNumber'])))) {
             throw new DomainRuleException($rule['message']);

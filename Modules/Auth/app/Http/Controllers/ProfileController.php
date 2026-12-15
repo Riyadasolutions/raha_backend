@@ -22,9 +22,9 @@ class ProfileController extends Controller
             'firstName' => ['required', 'string', 'max:60'], 'fatherName' => ['nullable', 'string', 'max:60'], 'grandName' => ['nullable', 'string', 'max:60'],
             'familyName' => ['required', 'string', 'max:60'], 'birthDate' => ['nullable', 'date_format:Y-m-d', 'before:today'],
             'gender' => ['nullable', 'string', 'max:20'], 'nationality' => ['nullable', 'string', 'max:60'],
-            'mobile' => ['nullable', 'regex:/^05\d{8}$/'], 'email' => ['nullable', 'email', 'max:120'],
+            'mobile' => ['nullable', 'regex:/^05\d{8}$/'], 'email' => ['sometimes', 'required', 'email', 'max:120'],
             'city' => ['nullable', 'string', 'max:60'], 'district' => ['nullable', 'string', 'max:60'], 'address' => ['nullable', 'string', 'max:200'],
-        ], ['mobile.regex' => 'رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.', 'email' => 'البريد الإلكتروني غير صحيح.', 'required' => 'أكمل الحقول المطلوبة.']);
+        ], ['mobile.regex' => 'رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.', 'email' => 'البريد الإلكتروني غير صحيح.', 'email.required' => 'البريد الإلكتروني مطلوب لاستعادة كلمة المرور.', 'required' => 'أكمل الحقول المطلوبة.']);
         $b = $this->beneficiary($request);
         $b->update(collect($data)->mapWithKeys(fn ($v, $k) => [\Illuminate\Support\Str::snake($k) => (string) $v])->all());
         $second = $b->father_name ?: $b->family_name;

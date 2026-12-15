@@ -86,7 +86,7 @@ class BeneficiaryUatFixesTest extends TestCase
 
     public function test_self_registration_of_an_iqama_holder_is_non_saudi_and_a_national_is_saudi(): void
     {
-        $reg = fn (string $type, string $id) => $this->postJson('/api/v1/auth/beneficiary/register', ['firstName' => 'تجربة', 'familyName' => 'هوية', 'idType' => $type, 'idNumber' => $id, 'password' => 'Xk9#mQ2vLp7!'])->assertCreated();
+        $reg = fn (string $type, string $id) => $this->postJson('/api/v1/auth/beneficiary/register', ['email' => 'family@example.com', 'firstName' => 'تجربة', 'familyName' => 'هوية', 'idType' => $type, 'idNumber' => $id, 'password' => 'Xk9#mQ2vLp7!'])->assertCreated();
         $reg('إقامة', '2000000006');
         $reg('هوية وطنية', '1000000008');
         $this->assertSame('غير سعودي', Beneficiary::query()->where('national_id', '2000000006')->value('nationality'));
