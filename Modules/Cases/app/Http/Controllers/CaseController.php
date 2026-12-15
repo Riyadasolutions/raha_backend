@@ -15,6 +15,7 @@ use Modules\Cases\Services\CaseActions;
 use Modules\Cases\Services\CaseProjector;
 use Modules\Cases\Services\CaseService;
 use Modules\Cases\Services\DocumentService;
+use Modules\Cases\Services\Requirements\RequirementsEngine;
 use Modules\Cases\Services\StageStatistics;
 use Modules\Cases\Services\StatusLookupService;
 use Modules\Cases\Services\WorkflowService;
@@ -62,12 +63,12 @@ class CaseController extends Controller
     {
         $user = $request->user();
 
-        return response()->json(['data' => $this->projector->forUser($this->access->findAccessible($id, $user), $user)]);
+        return response()->json(['data' => $this->projector->forUser($this->access->findForTaskManagement($id, $user), $user)]);
     }
 
     public function actions(Request $request, string $id): JsonResponse
     {
-        $c = $this->access->findAccessible($id, $request->user());
+        $c = $this->access->findForTaskManagement($id, $request->user());
 
         return response()->json(['data' => array_map([CaseActions::class, 'meta'], $this->actions->actionsForCase($c, $request->user()))]);
     }
@@ -112,7 +113,8 @@ class CaseController extends Controller
     public function uploadDocument(Request $request, string $id): JsonResponse
     {
         $d = $request->validate([
-            'uploadId' => ['required', 'string'], 'category' => ['required', 'string', 'max:120'], 'docType' => ['nullable', 'string', 'max:64'],
+            'uploadId' => ['required', 'string'], 'category' => ['required', 'string', 'max:120'], 'docType' => ['nullable', 'string', Rule::in(array_keys(RequirementsEngine::docTypes()))],
+            'beneficiaryId' => ['nullable', 'string', 'max:64'],
             'visibility' => ['nullable', Rule::in(['internal', 'beneficiary', 'both'])],
         ], self::MESSAGES);
         $this->staffOnly($request);

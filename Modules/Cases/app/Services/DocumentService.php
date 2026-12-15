@@ -98,6 +98,10 @@ class DocumentService
     {
         return DB::transaction(function () use ($caseId, $user, $data) {
             $c = $this->editable($caseId, $user, 'beneficiaries.documents.upload');
+            // The beneficiary file sends whose file it is uploading to: the request must belong to that beneficiary.
+            if (! empty($data['beneficiaryId']) && $data['beneficiaryId'] !== $c->beneficiary_id) {
+                throw new DomainRuleException('هذا الطلب لا يخص هذا المستفيد.', 422);
+            }
             $u = $this->attachableUpload($data['uploadId'], $user);
             $doc = $this->attach($c, $u, $user, ['category' => $data['category'], 'docType' => $data['docType'] ?? null, 'visibility' => $data['visibility'] ?? 'internal']);
             $this->recorder->addActivity($c, "أضاف {$user->name} المستند «{$doc->category}»", $user->name, 'internal', ['actorId' => $user->id]);

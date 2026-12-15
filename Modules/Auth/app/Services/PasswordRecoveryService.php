@@ -46,8 +46,8 @@ class PasswordRecoveryService
             throw new DomainRuleException('رابط الاستعادة غير صالح أو منتهي الصلاحية.');
         }
         $user = User::query()->where('email', $email)->firstOrFail();
+        $this->auth->setPassword($user, $password); // policy first: a refused weak password must not unlock the account or burn the token
         $this->complete($user);
-        $this->auth->setPassword($user, $password);
         Sessions::endAllFor($user, null, "استعادة كلمة المرور");
         DB::table('password_reset_tokens')->where('email', $email)->delete();
         SecurityLog::log('PASSWORD_CHANGED', $user, details: ['note' => 'استعادة كلمة المرور']);
@@ -85,8 +85,8 @@ class PasswordRecoveryService
             DB::table('otp_codes')->where('id', $otp->id)->increment('attempts');
             throw new DomainRuleException('رمز التحقق غير صحيح.');
         }
+        $this->auth->setPassword($user, $password); // policy first: a refused weak password must not unlock the account or burn the token
         $this->complete($user);
-        $this->auth->setPassword($user, $password);
         Sessions::endAllFor($user, null, "استعادة كلمة المرور");
         DB::table('otp_codes')->where('id', $otp->id)->update(['used_at' => now()]);
         SecurityLog::log('PASSWORD_CHANGED', $user, details: ['note' => 'استعادة كلمة المرور']);

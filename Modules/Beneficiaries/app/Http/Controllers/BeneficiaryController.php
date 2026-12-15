@@ -14,6 +14,16 @@ class BeneficiaryController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // Without `page` the whole list is answered as before (other callers); with it, one page plus `meta` and the filter's city list.
+        $f = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'], 'perPage' => ['nullable', 'integer', 'min:1', 'max:'.BeneficiaryDirectory::MAX_PER_PAGE],
+            'q' => ['nullable', 'string', 'max:100'], 'city' => ['nullable', 'string', 'max:60'], 'status' => ['nullable', 'string', 'max:20'],
+            'sort' => ['nullable', 'in:name,requests'],
+        ], ['page.integer' => 'رقم الصفحة غير صحيح.', 'perPage.max' => 'الحد الأقصى لحجم الصفحة '.BeneficiaryDirectory::MAX_PER_PAGE.'.', 'sort.in' => 'ترتيب غير صحيح.']);
+        if (isset($f['page'])) {
+            return response()->json($this->directory->page($request->user(), $f));
+        }
+
         return response()->json(['data' => $this->directory->list($request->user())]);
     }
 
@@ -22,7 +32,7 @@ class BeneficiaryController extends Controller
         $data = $request->validate([
             'firstName' => ['required', 'string', 'max:60'], 'fatherName' => ['required', 'string', 'max:60'], 'grandName' => ['nullable', 'string', 'max:60'],
             'familyName' => ['required', 'string', 'max:60'], 'nationalId' => ['required', 'regex:/^[12]\d{9}$/'], 'idType' => ['nullable', 'string', 'max:30'],
-            'birthDate' => ['nullable', 'date_format:Y-m-d', 'before:today'], 'gender' => ['nullable', 'in:ذكر,أنثى'], 'nationality' => ['nullable', 'string', 'max:60'],
+            'birthDate' => ['nullable', 'date_format:Y-m-d', 'before:today'], 'gender' => ['nullable', 'in:ذكر,أنثى'],
             'mobile' => ['required', 'regex:/^05\d{8}$/'], 'email' => ['nullable', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
             'city' => ['required', 'string', 'max:60'], 'district' => ['nullable', 'string', 'max:60'], 'address' => ['nullable', 'string', 'max:200'],
         ], [
@@ -47,7 +57,7 @@ class BeneficiaryController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:200'], 'mobile' => ['sometimes', 'nullable', 'regex:/^05\d{8}$/'],
-            'email' => ['sometimes', 'nullable', 'regex:/^\S+@\S+\.\S+$/', 'max:120'], 'nationality' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'email' => ['sometimes', 'nullable', 'regex:/^\S+@\S+\.\S+$/', 'max:120'],
             'city' => ['sometimes', 'nullable', 'string', 'max:60'], 'district' => ['sometimes', 'nullable', 'string', 'max:60'],
             'address' => ['sometimes', 'nullable', 'string', 'max:200'], 'nationalId' => ['sometimes', 'required', 'regex:/^[12]\d{9}$/'],
             'birthDate' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'], 'gender' => ['sometimes', 'nullable', 'in:ذكر,أنثى'],

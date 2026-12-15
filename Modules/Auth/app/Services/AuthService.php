@@ -140,7 +140,7 @@ class AuthService
                 if (! $beneficiary) {
                     $beneficiary = Beneficiary::query()->create([
                         'id' => Sequence::beneficiaryId(), 'first_name' => trim($input['firstName']), 'family_name' => trim($input['familyName']),
-                        'national_id' => $idNumber, 'id_type' => $input['idType'], 'nationality' => $input['idType'] === 'هوية وطنية' ? 'سعودي' : '',
+                        'national_id' => $idNumber, 'id_type' => $input['idType'],
                     ])->refresh();
                 }
                 $beneficiary->update(['has_portal_account' => true]);

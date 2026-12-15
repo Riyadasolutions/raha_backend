@@ -4870,6 +4870,7 @@
   "هذا الجهاز": "This Device",
   "هذا الطلب أُنشئ قبل إضافة بيانات المستفيد من الخدمة؛ تُعرض بياناته الأساسية في «نظرة عامة": "This request was created before service-recipient details were added; their basic details are shown in «Overview",
   "هذا الطلب أُنشئ قبل إضافة بيانات المستفيد من الخدمة؛ تُعرض بياناته الأساسية في «نظرة عامة».": "This request was created before service beneficiary details were added; their basic details are shown in “Overview”.",
+  "هذا الطلب لا يخص هذا المستفيد.": "This request does not belong to this beneficiary.",
   "هذا الطلب غير مسند إليك": "This request is not assigned to you",
   "هذا الطلب غير مسند إليك أو لا تملك صلاحية إدارة الزيارات.": "This request is not assigned to you, or you lack permission to manage visits.",
   "هذا الطلب غير مسند إليك.": "This request is not assigned to you.",

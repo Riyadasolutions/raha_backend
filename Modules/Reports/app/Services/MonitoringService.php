@@ -48,9 +48,12 @@ class MonitoringService
         return $this->access->visibleCases($u, true)->filter(fn (RahaCase $c) => $c->status === 'manager_approval')->values();
     }
 
+    /** Same roles as the page (front route_access `/cases/execution`): the list carries beneficiaries' national ID and mobile, so being a staff reader is not enough. */
+    public const EXECUTION_PERMISSIONS = ['cases.assign', 'service.schedule', 'service.deliver', 'executive.approvals.view'];
+
     public function execution(User $u): Collection
     {
-        if (! $this->staffCanRead($u)) {
+        if (! $this->staffCanRead($u) || ! $this->perms->hasAny($u, self::EXECUTION_PERMISSIONS)) {
             throw DomainRuleException::forbidden();
         }
 

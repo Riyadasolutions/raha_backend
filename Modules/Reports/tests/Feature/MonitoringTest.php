@@ -46,6 +46,17 @@ class MonitoringTest extends ReportsTestCase
         $this->asRole('manager')->getJson('/api/v1/monitoring/care/execution')->assertForbidden();
     }
 
+    public function test_roles_the_execution_page_refuses_get_403_on_the_list_and_the_detail(): void
+    {
+        $this->clearCases();
+        $this->make('c-assigned', ['status' => 'assigned', 'provider_id' => 'PRV-0005', 'provider' => 'مركز عناية للرعاية المنزلية']);
+        foreach (['auditor', 'finance'] as $role) {
+            $this->asRole($role)->getJson('/api/v1/monitoring/care/execution')->assertForbidden();
+            $this->getJson('/api/v1/monitoring/care/execution/c-assigned')->assertForbidden();
+        }
+        $this->asRole('manager')->getJson('/api/v1/monitoring/care/execution')->assertOk();
+    }
+
     public function test_execution_detail_reads_appointment_assignment_and_provider_activity(): void
     {
         $this->clearCases();

@@ -90,28 +90,29 @@ class SubmissionDocumentsTest extends CasesTestCase
     {
         $this->fastTrack(true);
         $this->asRole('medical')->postJson('/api/v1/beneficiaries/BEN-0001/requests', ['serviceId' => 'SRV-012'])->assertForbidden();
-        $res = $this->asRole('auditor')->postJson('/api/v1/beneficiaries/BEN-0001/requests', ['serviceId' => 'SRV-012', 'description' => 'نقل'])->assertCreated();
+        $res = $this->asRole('manager')->postJson('/api/v1/beneficiaries/BEN-0001/requests', ['serviceId' => 'SRV-012', 'description' => 'نقل'])->assertCreated();
         $c = RahaCase::find($res->json('data.id'));
         $this->assertSame('new', $c->status);
         $this->assertNull($c->fast_track);
         $this->assertNull($c->survey_pending);
         $this->assertSame('1087654321', $c->national_id);
-        $this->assertDatabaseHas('case_activities', ['case_id' => $c->id, 'text' => 'تم إنشاء الطلب نيابة عن المستفيد بواسطة محمد الحربي']);
+        $this->assertDatabaseHas('case_activities', ['case_id' => $c->id, 'text' => 'تم إنشاء الطلب نيابة عن المستفيد بواسطة خالد الدوسري']);
         $this->postJson('/api/v1/beneficiaries/BEN-9999/requests', ['serviceId' => 'SRV-012'])->assertNotFound();
     }
 
     public function test_staff_documents_upload_review_delete_and_download(): void
     {
-        $this->asRole('auditor');
+        $this->asRole('admin');
         $u = $this->upload('lab.pdf');
         $doc = $this->postJson('/api/v1/cases/REQ-000123/documents', ['uploadId' => $u, 'category' => 'تحاليل'])->assertCreated()->assertJsonPath('data.visibility', 'internal')->json('data');
         $this->get("/api/v1/cases/REQ-000123/documents/{$doc['id']}/download")->assertOk();
-        // Review needs the task.
+        // Review needs the task (the auditor reads files only: it reviews documents but does not upload them).
+        $this->asRole('auditor');
         $this->patchJson("/api/v1/cases/REQ-000123/documents/{$doc['id']}/review", ['status' => 'unclear'])->assertForbidden()->assertJsonPath('message', 'استلم مهمة المراجعة أولًا.');
         $this->claim('auditor', 'REQ-000123');
         $this->patchJson("/api/v1/cases/REQ-000123/documents/{$doc['id']}/review", ['status' => 'unclear'])->assertOk()->assertJsonPath('data.review.status', 'unclear');
         // Delete needs beneficiaries.documents.delete (auditor lacks it; admin has it) and is now recorded.
-        $this->deleteJson("/api/v1/cases/REQ-000123/documents/{$doc['id']}")->assertForbidden();
+        $this->asRole('auditor')->deleteJson("/api/v1/cases/REQ-000123/documents/{$doc['id']}")->assertForbidden();
         $this->asRole('admin')->deleteJson("/api/v1/cases/REQ-000123/documents/{$doc['id']}")->assertOk();
         $this->assertDatabaseHas('case_activities', ['case_id' => 'REQ-000123', 'text' => 'حذف سارة العتيبي المستند «تحاليل»']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'حذف مستند', 'record_id' => 'REQ-000123']);
@@ -124,7 +125,7 @@ class SubmissionDocumentsTest extends CasesTestCase
     {
         $id = $this->submitAsBeneficiary();
         $docId = CaseDocument::where('case_id', $id)->value('id');
-        $this->asRole('auditor');
+        $this->asRole('admin');
         $internal = $this->postJson("/api/v1/cases/$id/documents", ['uploadId' => $this->upload('int.pdf'), 'category' => 'داخلي'])->json('data.id');
         $this->asRole('beneficiary')->getJson("/api/v1/portal/requests/$id")->assertOk()->assertJsonCount(1, 'data.documents');
         // Beneficiaries download through the shared document route? No: that route is staff/provider only.

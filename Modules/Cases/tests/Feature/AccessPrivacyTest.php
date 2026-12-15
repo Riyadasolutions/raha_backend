@@ -113,6 +113,17 @@ class AccessPrivacyTest extends CasesTestCase
         $this->asRole('auditor')->getJson('/api/v1/cases')->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.total', 0);
     }
 
+    public function test_task_manager_opens_a_request_in_auditing_to_reassign_it_without_it_joining_his_lists(): void
+    {
+        $this->claim('auditor', 'REQ-000123')->assertOk();
+        $this->postJson('/api/v1/cases/REQ-000123/task/release')->assertOk();
+        $this->asRole('manager')->getJson('/api/v1/cases/REQ-000123')->assertOk()->assertJsonPath('data.id', 'REQ-000123');
+        $this->getJson('/api/v1/cases/REQ-000123/actions')->assertOk();
+        $this->assertNotContains('REQ-000123', collect($this->getJson('/api/v1/cases?perPage=100')->json('data'))->pluck('id')->all());
+        // Staff without the task-management permissions still get the old 404.
+        $this->asRole('finance')->getJson('/api/v1/cases/REQ-000123')->assertNotFound();
+    }
+
     public function test_task_release_and_reassign_rules(): void
     {
         $this->claim('auditor', 'REQ-000123')->assertOk();

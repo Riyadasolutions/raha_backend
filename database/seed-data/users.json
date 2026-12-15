@@ -431,10 +431,7 @@
       "beneficiaries.activity.view",
       "beneficiaries.documents.view",
       "beneficiaries.viewSensitive",
-      "beneficiaries.edit",
-      "beneficiaries.createRequest",
-      "beneficiaries.notes.create",
-      "beneficiaries.documents.upload"
+      "beneficiaries.notes.create"
     ],
     "medical": [
       "cases.view",

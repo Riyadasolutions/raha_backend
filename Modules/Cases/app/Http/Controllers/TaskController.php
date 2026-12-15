@@ -60,7 +60,7 @@ class TaskController extends Controller
         $user = $request->user();
         $c = RahaCase::query()->with('tasks')->find($id);
         // Same access rule as reassign: case access, or task managers with ALL case scope.
-        if (! $c || (! $this->access->canAccessCase($c, $user) && ! ($this->perms->has($user, 'tasks.manage') && $this->perms->scopeOf($user, 'cases.view') === 'ALL'))) {
+        if (! $c || (! $this->access->canAccessCase($c, $user) && ! $this->access->canManageTasks($user))) {
             throw \App\Exceptions\DomainRuleException::notFound('الطلب غير موجود.');
         }
 

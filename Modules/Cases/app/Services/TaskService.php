@@ -158,15 +158,35 @@ class TaskService
     /** Task rows for the front tasks page: ?view=my|queue|completed|downstream. */
     public function view(string $view, User $user): Collection
     {
-        $cases = $this->access->visibleCases($user, true);
+        if ($view === 'completed') {
+            return $this->completedBy($user);
+        }
+        // The task rows are the light staff projection: they need the tasks and the documents (requirement summary), never comments, activities or reviews.
+        $cases = $this->access->visibleCasesWith($user, ['tasks', 'documents']);
         $downstream = fn () => $cases->filter(fn (RahaCase $c) => ! $c->activeTask() && $this->actions->actionsForCase($c, $user) !== [])->values();
 
         return match ($view) {
             'queue' => $this->workQueue($cases, $user),
-            'completed' => $cases->filter(fn (RahaCase $c) => $c->tasks->contains(fn (CaseTask $t) => $t->completed_by === $user->id))->values(),
             'downstream' => $downstream(),
             default => $this->myTasks($cases, $user)->concat($downstream())->values(),
         };
+    }
+
+    /**
+     * Requests whose task this user completed (their own decisions). Read straight from the tasks, NOT from the visible requests: once a
+     * decided request moves to the next stage the decider's stage permissions no longer show it, which used to drop it from «مكتملة».
+     */
+    public function completedBy(User $user): Collection
+    {
+        if (! $user->isStaff() || ! $this->perms->has($user, 'cases.view')) {
+            return new Collection();
+        }
+        $ids = CaseTask::query()->where('completed_by_id', $user->id)->pluck('case_id')->unique()->values();
+        if ($ids->isEmpty()) {
+            return new Collection();
+        }
+
+        return RahaCase::query()->with(['tasks', 'documents'])->whereIn('id', $ids)->orderByDesc('updated_at')->get();
     }
 
     public static function taskFront(?CaseTask $t): ?array

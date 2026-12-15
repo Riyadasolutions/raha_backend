@@ -69,7 +69,7 @@ class BeneficiaryDirectoryTest extends TestCase
 
     public function test_update_renames_cases_portal_account_and_logs(): void
     {
-        $this->asRole('auditor')->putJson('/api/v1/beneficiaries/BEN-0001', ['name' => 'أحمد محمد العتيبي', 'mobile' => '0559998887', 'city' => 'الرياض'])
+        $this->asRole('manager')->putJson('/api/v1/beneficiaries/BEN-0001', ['name' => 'أحمد محمد العتيبي', 'mobile' => '0559998887', 'city' => 'الرياض'])
             ->assertOk()->assertJsonPath('data.name', 'أحمد محمد العتيبي')->assertJsonPath('data.mobile', '0559998887');
         $this->assertSame('أحمد محمد العتيبي', DB::table('cases')->where('id', 'REQ-000117')->value('beneficiary'));
         $account = User::find('u-BEN-0001');

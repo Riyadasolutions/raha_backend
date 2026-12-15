@@ -150,6 +150,28 @@ class CaseAccess
         return $this->findAccessible($id, $user);
     }
 
+    /** Task managers (tasks.manage + requests.reassign, ALL case scope) may reassign the task of any request, so they may also open it. */
+    public function canManageTasks(?User $user): bool
+    {
+        return $user !== null && $user->isStaff() && $this->perms->has($user, 'tasks.manage') && $this->perms->has($user, 'requests.reassign') && $this->perms->scopeOf($user, 'cases.view') === 'ALL';
+    }
+
+    /**
+     * findAccessible() plus the task-management rule: used only by the single-request screens (show, actions), never by lists or counts,
+     * so a task manager can open a request in a stage they do not otherwise work on (to reassign it) without it entering their lists.
+     *
+     * @throws DomainRuleException 404 when missing or not visible
+     */
+    public function findForTaskManagement(string $id, User $user): RahaCase
+    {
+        $c = RahaCase::query()->with('tasks')->find($id);
+        if ($c && ! $c->isArchived() && $c->activeTask() && $this->canManageTasks($user)) {
+            return $c;
+        }
+
+        return $this->findAccessible($id, $user);
+    }
+
     /** @throws DomainRuleException 404 when missing or not visible to the user */
     public function findAccessible(string $id, User $user): RahaCase
     {

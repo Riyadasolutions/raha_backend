@@ -24,9 +24,36 @@ class Beneficiary extends Model
 
     protected $guarded = [];
 
+    public const NATIONALITY_SAUDI = 'سعودي';
+
+    public const NATIONALITY_NON_SAUDI = 'غير سعودي';
+
     protected function casts(): array
     {
         return ['has_portal_account' => 'boolean'];
+    }
+
+    /**
+     * Owner rule (RAHA-186): nationality follows the ID number. 1... = Saudi national id, 2... = iqama (non-Saudi).
+     * An id that starts with neither returns null (nothing can be derived, the stored value is kept).
+     */
+    public static function nationalityFor(?string $nationalId): ?string
+    {
+        return match (substr(trim((string) $nationalId), 0, 1)) {
+            '1' => self::NATIONALITY_SAUDI,
+            '2' => self::NATIONALITY_NON_SAUDI,
+            default => null,
+        };
+    }
+
+    /** The one place the rule is applied: every create / update path (staff, self-registration, self profile) goes through a save. */
+    protected static function booted(): void
+    {
+        static::saving(function (self $b) {
+            if ($derived = self::nationalityFor($b->national_id)) {
+                $b->nationality = $derived;
+            }
+        });
     }
 
     public function account(): HasOne

@@ -141,6 +141,38 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/beneficiary/login', ['nationalId' => '1087654321', 'password' => 'Abc#12345'])->assertOk();
     }
 
+    public function test_staff_reset_refuses_weak_passwords_with_422_and_keeps_the_token(): void
+    {
+        $token = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'admin@raha.sa'])->json('debug');
+        foreach (['Abcd#123' => '12', 'alllowercase12!' => 'حرف كبير', 'ALLUPPERCASE12!' => 'حرف صغير', 'NoNumbersHere!!' => 'رقم', 'NoSymbols12345A' => 'رمز', 'Admin@123456' => 'سهلة التخمين'] as $weak => $expectedPart) {
+            $this->postJson('/api/v1/auth/reset-password', ['email' => 'admin@raha.sa', 'token' => $token, 'password' => $weak, 'password_confirmation' => $weak])
+                ->assertStatus(422)
+                ->assertJsonPath('message', fn ($m) => str_contains($m, 'كلمة المرور لا تحقق سياسة الأمان') && str_contains($m, $expectedPart));
+        }
+        // Mismatched confirmation is refused too, and a refused attempt does not burn the token: a compliant retry still works.
+        $this->postJson('/api/v1/auth/reset-password', ['email' => 'admin@raha.sa', 'token' => $token, 'password' => 'N3w$ecurePass!', 'password_confirmation' => 'other'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/reset-password', ['email' => 'admin@raha.sa', 'token' => $token, 'password' => 'N3w$ecurePass!', 'password_confirmation' => 'N3w$ecurePass!'])->assertOk();
+    }
+
+    public function test_beneficiary_reset_refuses_weak_passwords_with_422_and_keeps_the_code(): void
+    {
+        $code = $this->postJson('/api/v1/auth/beneficiary/forgot-password', ['nationalId' => '1087654321'])->json('debug');
+        foreach (['abc123' => 'كلمة المرور ضعيفة', 'abcdefgh' => 'كلمة المرور ضعيفة', 'Raha@1234567' => 'سهلة التخمين', 'Password123!' => 'سهلة التخمين'] as $weak => $expectedPart) {
+            $this->postJson('/api/v1/auth/beneficiary/reset-password', ['nationalId' => '1087654321', 'code' => $code, 'password' => $weak, 'password_confirmation' => $weak])
+                ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, $expectedPart));
+        }
+        $this->postJson('/api/v1/auth/beneficiary/reset-password', ['nationalId' => '1087654321', 'code' => $code, 'password' => 'Xk9#mQ2vLp7!', 'password_confirmation' => 'different'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/beneficiary/reset-password', ['nationalId' => '1087654321', 'code' => $code, 'password' => 'Xk9#mQ2vLp7!', 'password_confirmation' => 'Xk9#mQ2vLp7!'])->assertOk();
+    }
+
+    public function test_refused_weak_reset_does_not_unlock_a_locked_account(): void
+    {
+        $token = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'admin@raha.sa'])->json('debug');
+        User::where('email', 'admin@raha.sa')->update(['locked_at' => now(), 'locked_until' => now()->addHour(), 'failed_attempts' => 5]);
+        $this->postJson('/api/v1/auth/reset-password', ['email' => 'admin@raha.sa', 'token' => $token, 'password' => 'weak', 'password_confirmation' => 'weak'])->assertStatus(422);
+        $this->assertNotNull(User::where('email', 'admin@raha.sa')->first()->locked_at);
+    }
+
     public function test_concurrent_session_limit_terminates_oldest(): void
     {
         $tokens = [];
